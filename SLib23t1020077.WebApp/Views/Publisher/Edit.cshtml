@@ -1,0 +1,63 @@
+@model Publisher
+@{
+}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0">@ViewBag.Title</h3>
+    </div>
+
+    <form asp-action="SaveData" method="post">
+        <div class="card-body">
+
+            <input type="hidden" asp-for="PublisherId" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger">
+                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                    {
+                        <div>@error.ErrorMessage</div>
+                    }
+                </div>
+            }
+
+            <div class="mb-3">
+                <label for="PublisherName" class="form-label">Tên nhà xuất bản <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" asp-for="PublisherName" maxlength="200" placeholder="Nhập tên nhà xuất bản" autofocus required />
+            </div>
+            <div class="mb-3">
+                <label for="Address" class="form-label">Địa chỉ</label>
+                <input type="text" class="form-control" asp-for="Address" maxlength="300" placeholder="Nhập địa chỉ" />
+            </div>
+            <div class="mb-3">
+                <label for="Phone" class="form-label">Điện thoại</label>
+                <input type="text" class="form-control" asp-for="Phone" maxlength="20" placeholder="Nhập số điện thoại" />
+            </div>
+            <div class="mb-3">
+                <label for="Email" class="form-label">Email</label>
+                <input type="text" class="form-control" asp-for="Email" maxlength="254" placeholder="Nhập email" />
+            </div>
+            <div class="mb-3">
+                <label for="Website" class="form-label">Website</label>
+                <input type="text" class="form-control" asp-for="Website" maxlength="300" placeholder="Nhập địa chỉ website" />
+            </div>
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="IsActive" />
+                    <label class="form-check-label" for="IsActive">Đang hoạt động</label>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Nút Lưu và Bỏ qua, căn phải -->
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Lưu
+            </button>
+            <a href="~/Publisher" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Bỏ qua
+            </a>
+        </div>
+    </form>
+</div>

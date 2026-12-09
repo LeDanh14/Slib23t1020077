@@ -1,0 +1,327 @@
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@using SLib23t1020077.Models.Entities
+@model IEnumerable<BookCopyDTO>
+
+@{
+    var book = ViewBag.Book as BookDTO ?? new BookDTO();
+    var locations = ViewBag.Locations as IEnumerable<Location> ?? Enumerable.Empty<Location>();
+    ViewBag.Title = "Quản lý bản sao sách";
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Thông tin tóm tắt đầu sách -->
+<div class="card card-info card-outline mb-3">
+    <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="mb-1">@book.Title</h5>
+            <div class="text-muted small">
+                <span><strong>ISBN:</strong> @(book.ISBN ?? "—")</span>
+                <span class="mx-2">|</span>
+                <span><strong>Tác giả:</strong> @book.AuthorNames</span>
+                <span class="mx-2">|</span>
+                <span><strong>Tồn kho:</strong> @book.AvailableCopies / @book.TotalCopies cuốn sẵn sàng</span>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/Book/Edit/@book.BookId" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-pencil-square"></i> Sửa đầu sách
+            </a>
+            <a href="/Book/Index" class="btn btn-sm btn-secondary">
+                <i class="bi bi-arrow-left"></i> Danh sách sách
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Form nhập thêm bản sao vào kho -->
+<div class="card card-success card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="bi bi-plus-circle text-success me-1"></i> Nhập thêm bản sao sách vào kho
+        </h3>
+    </div>
+    <form action="/Book/AddCopies" method="post">
+        <input type="hidden" name="bookId" value="@book.BookId" />
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">Số lượng nhập <span class="text-danger">*</span></label>
+                    <input type="number" name="quantity" value="1" min="1" max="100" class="form-control" required />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Vị trí lưu trữ</label>
+                    <select name="locationId" class="form-select">
+                        <option value="">-- Chưa xếp kệ --</option>
+                        @foreach (var loc in locations)
+                        {
+                            <option value="@loc.LocationId">@loc.LocationCode - @loc.LocationName</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Tình trạng</label>
+                    <select name="copyCondition" class="form-select">
+                        <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_NEW" selected>Mới (New)</option>
+                        <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_GOOD">Tốt (Good)</option>
+                        <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_FAIR">Trung bình (Fair)</option>
+                        <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_DAMAGED">Hư hỏng (Damaged)</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Ngày nhập</label>
+                    <input type="date" name="acquisitionDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Giá nhập (VNĐ)</label>
+                    <input type="number" name="acquisitionPrice" min="0" step="1000" class="form-control" placeholder="0" />
+                </div>
+
+                <div class="col-md-10">
+                    <input type="text" name="notes" maxlength="500" class="form-control" placeholder="Ghi chú đợt nhập (tùy chọn)..." />
+                </div>
+
+                <div class="col-md-2 text-end">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-plus-lg"></i> Nhập kho
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Danh sách các bản sao hiện có -->
+<div class="card card-primary card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">Danh sách bản sao trong kho (@Model.Count() cuốn)</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-nowrap">Mã vạch</th>
+                        <th class="text-nowrap">Vị trí lưu trữ</th>
+                        <th class="text-center text-nowrap">Ngày nhập</th>
+                        <th class="text-end text-nowrap">Giá nhập</th>
+                        <th class="text-center text-nowrap">Tình trạng</th>
+                        <th class="text-center text-nowrap">Trạng thái kho</th>
+                        <th>Ghi chú</th>
+                        <th class="text-center text-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Đầu sách này chưa có bản sao vật lý nào trong kho.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var cp in Model)
+                        {
+                            bool isOnLoan = cp.CopyStatus == DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN;
+                            <tr>
+                                <td class="fw-semibold text-nowrap">@cp.Barcode</td>
+                                <td class="text-nowrap">
+                                    @(string.IsNullOrWhiteSpace(cp.LocationName) ? "Chưa xếp kệ" : $"{cp.LocationCode} - {cp.LocationName}")
+                                </td>
+                                <td class="text-center text-nowrap">@cp.AcquisitionDate?.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end text-nowrap">@cp.AcquisitionPrice?.ToString("N0")</td>
+                                <td class="text-center text-nowrap">
+                                    @switch (cp.CopyCondition)
+                                    {
+                                        case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_NEW:
+                                            <span class="badge text-bg-primary">Mới</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_GOOD:
+                                            <span class="badge text-bg-success">Tốt</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_FAIR:
+                                            <span class="badge text-bg-warning">Trung bình</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_DAMAGED:
+                                            <span class="badge text-bg-danger">Hư hỏng</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @switch (cp.CopyStatus)
+                                    {
+                                        case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_AVAILABLE:
+                                            <span class="badge text-bg-success">Sẵn sàng</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN:
+                                            <span class="badge text-bg-info text-white">Đang mượn</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_RESERVED:
+                                            <span class="badge text-bg-primary">Đã đặt trước</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_LOST:
+                                            <span class="badge text-bg-danger">Bị mất</span>
+                                            break;
+                                        case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_WITHDRAWN:
+                                            <span class="badge text-bg-secondary">Rút khỏi kho</span>
+                                            break;
+                                    }
+                                </td>
+                                <td><small>@cp.Notes</small></td>
+                                <td class="text-center text-nowrap">
+                                    @if (!isOnLoan)
+                                    {
+                                        <div class="d-inline-flex gap-1">
+                                            <button type="button" class="btn btn-sm btn-primary" title="Cập nhật bản sao"
+                                                    data-bs-toggle="modal" data-bs-target="#editCopyModal"
+                                                    data-copy-id="@cp.BookCopyId"
+                                                    data-barcode="@cp.Barcode"
+                                                    data-location-id="@(cp.LocationId?.ToString() ?? "")"
+                                                    data-acquisition-date="@(cp.AcquisitionDate?.ToString("yyyy-MM-dd") ?? "")"
+                                                    data-acquisition-price="@(cp.AcquisitionPrice?.ToString("0") ?? "")"
+                                                    data-condition="@cp.CopyCondition"
+                                                    data-status="@cp.CopyStatus"
+                                                    data-notes="@(cp.Notes ?? "")">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+
+                                            <form action="/Book/DeleteCopy/@cp.BookCopyId" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Xác nhận xóa bản sao @cp.Barcode khỏi kho?');">
+                                                <input type="hidden" name="bookId" value="@book.BookId" />
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Xóa bản sao">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Đang lưu thông</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal cập nhật thông tin bản sao -->
+<div class="modal fade" id="editCopyModal" tabindex="-1" aria-labelledby="editCopyModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/Book/UpdateCopy" method="post">
+                <input type="hidden" id="editCopyId" name="bookCopyId" />
+                <input type="hidden" name="bookId" value="@book.BookId" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editCopyModalLabel">
+                        Cập nhật bản sao <span id="editCopyBarcode" class="text-primary"></span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Vị trí lưu trữ</label>
+                        <select id="editCopyLocation" name="locationId" class="form-select">
+                            <option value="">-- Chưa xếp kệ --</option>
+                            @foreach (var loc in locations)
+                            {
+                                <option value="@loc.LocationId">@loc.LocationCode - @loc.LocationName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tình trạng vật lý</label>
+                            <select id="editCopyCondition" name="copyCondition" class="form-select">
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_NEW">Mới (New)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_GOOD">Tốt (Good)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_FAIR">Trung bình (Fair)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYCONDITION_DAMAGED">Hư hỏng (Damaged)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Trạng thái kho</label>
+                            <select id="editCopyStatus" name="copyStatus" class="form-select">
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYSTATUS_AVAILABLE">Sẵn sàng (Available)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYSTATUS_RESERVED">Đã đặt trước (Reserved)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYSTATUS_LOST">Bị mất (Lost)</option>
+                                <option value="@DatabaseConstansts.BOOKCOPIES_COPYSTATUS_WITHDRAWN">Rút khỏi kho (Withdrawn)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Ngày nhập</label>
+                            <input type="date" id="editCopyDate" name="acquisitionDate" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Giá nhập (VNĐ)</label>
+                            <input type="number" id="editCopyPrice" name="acquisitionPrice" min="0" step="1000" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label">Ghi chú</label>
+                        <textarea id="editCopyNotes" name="notes" rows="2" maxlength="500" class="form-control"></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i> Lưu thay đổi
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const editCopyModal = document.getElementById('editCopyModal');
+        if (editCopyModal) {
+            editCopyModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('editCopyId').value = btn.getAttribute('data-copy-id');
+                document.getElementById('editCopyBarcode').textContent = btn.getAttribute('data-barcode');
+                document.getElementById('editCopyLocation').value = btn.getAttribute('data-location-id');
+                document.getElementById('editCopyDate').value = btn.getAttribute('data-acquisition-date');
+                document.getElementById('editCopyPrice').value = btn.getAttribute('data-acquisition-price');
+                document.getElementById('editCopyCondition').value = btn.getAttribute('data-condition');
+                document.getElementById('editCopyStatus').value = btn.getAttribute('data-status');
+                document.getElementById('editCopyNotes').value = btn.getAttribute('data-notes');
+            });
+        }
+    </script>
+}

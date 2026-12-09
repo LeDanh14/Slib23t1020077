@@ -1,0 +1,71 @@
+@model IEnumerable<MemberType>
+@{
+    ViewBag.Title = "Danh sách phân loại độc giả";
+}
+<div class="card">
+    <!-- Thanh tìm kiếm và nút bổ sung -->
+    <div class="card-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <form method="get" action="~/MemberType" class="flex-grow-1" style="max-width: 420px;">
+                <div class="input-group">
+                    <input type="text" name="searchValue" class="form-control"
+                           placeholder="Nhập tên loại độc giả cần tìm..." />
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search"></i> Tìm kiếm
+                    </button>
+                </div>
+            </form>
+
+            <a href="~/MemberType/Create" class="btn btn-success">
+                <i class="bi bi-plus-lg"></i> Bổ sung
+            </a>
+        </div>
+    </div>
+
+    <!-- Bảng danh sách -->
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Tên loại</th>
+                        <th>Số sách tối đa</th>
+                        <th>Số ngày mượn</th>
+                        <th>Số lần gia hạn</th>
+                        <th class="text-center text-nowrap">Đang hoạt động</th>
+                        <th class="text-center" style="width: 150px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td>@item.TypeName</td>
+                            <td>@item.MaxActiveLoans</td>
+                            <td>@item.LoanPeriodDays</td>
+                            <td>@item.MaxRenewals</td>
+                            <td class="text-center">
+                                @if (item.IsActive)
+                                {
+                                    <span class="badge text-bg-success">Có</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-secondary">Không</span>
+                                }
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <a href="~/MemberType/Edit/@item.MemberTypeId" class="btn btn-sm btn-primary" title="Sửa">
+                                    <i class="bi bi-pencil-square"></i>
+                                </a>
+                                <a href="~/MemberType/Delete/@item.MemberTypeId" class="btn btn-sm btn-danger" title="Xóa">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

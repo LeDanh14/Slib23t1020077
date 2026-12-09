@@ -1,0 +1,109 @@
+﻿@using SLib23t1020077.Models.DTOS
+@model BookDTO
+
+@{
+    ViewBag.Title = "Xóa đầu sách";
+    bool inUsed = ViewBag.InUsed ?? false;
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-danger card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="bi bi-exclamation-triangle text-danger"></i>
+            Xác nhận xóa đầu sách
+        </h3>
+    </div>
+
+    <form action="/Book/Delete/@Model.BookId" method="post">
+        <input type="hidden" name="BookId" value="@Model.BookId" />
+
+        <div class="card-body">
+            @if (inUsed)
+            {
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    Không thể xóa đầu sách này vì đang có <strong>@Model.TotalCopies</strong> bản sao vật lý trong kho!
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    Bạn có chắc chắn muốn xóa đầu sách này không?
+                    <br />
+                    <strong>Thao tác này không thể hoàn tác!</strong>
+                </div>
+            }
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Mã ISBN</label>
+                    <div class="form-control bg-light">@(Model.ISBN ?? "—")</div>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label class="form-label fw-bold">Nhan đề sách</label>
+                    <div class="form-control bg-light">@Model.Title</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Tác giả</label>
+                    <div class="form-control bg-light">@Model.AuthorNames</div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Thể loại</label>
+                    <div class="form-control bg-light">@Model.CategoryNames</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Nhà xuất bản</label>
+                    <div class="form-control bg-light">@(Model.PublisherName ?? "—")</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Ngôn ngữ / Năm XB</label>
+                    <div class="form-control bg-light">
+                        @(Model.LanguageName ?? "—") @(Model.PublicationYear.HasValue ? $"({Model.PublicationYear})" : "")
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Trạng thái</label>
+                    <div>
+                        @if (Model.IsActive)
+                        {
+                            <span class="badge text-bg-success">Đang lưu hành</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Ngừng lưu hành</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <div class="d-flex justify-content-end gap-2">
+                @if (!inUsed)
+                {
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Xác nhận xóa
+                    </button>
+                }
+                <a href="/Book/Index" class="btn btn-secondary">
+                    <i class="bi bi-x-circle"></i> Bỏ qua
+                </a>
+            </div>
+        </div>
+    </form>
+</div>

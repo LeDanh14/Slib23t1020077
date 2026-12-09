@@ -1,0 +1,401 @@
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@using SLib23t1020077.Models.Entities
+@model IEnumerable<MemberDTO>
+
+@{
+    ViewBag.Title = "Quản lý độc giả";
+    int currentPage = ViewBag.Page ?? 1;
+    int pageSize = ViewBag.PageSize ?? 10;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
+    string searchValue = ViewBag.SearchValue ?? string.Empty;
+    int memberTypeId = ViewBag.MemberTypeId ?? 0;
+    string memberStatus = ViewBag.MemberStatus ?? string.Empty;
+    var memberTypes = ViewBag.MemberTypes as IEnumerable<MemberType> ?? Enumerable.Empty<MemberType>();
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+    <!-- Bộ lọc tìm kiếm + nút bổ sung -->
+    <div class="card-header">
+        <form action="/Member" method="get" class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <select name="memberTypeId" class="form-select">
+                    <option value="0">-- Tất cả loại độc giả --</option>
+                    @foreach (var type in memberTypes)
+                    {
+                        <option value="@type.MemberTypeId" selected="@(type.MemberTypeId == memberTypeId)">
+                            @type.TypeName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <select name="memberStatus" class="form-select">
+                    <option value="">-- Tất cả trạng thái --</option>
+                    <option value="@DatabaseConstansts.MEMBERS_MEMBERSTATUS_ACTIVE"
+                            selected="@(memberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_ACTIVE)">
+                        Đang hoạt động
+                    </option>
+                    <option value="@DatabaseConstansts.MEMBERS_MEMBERSTATUS_EXPIRED"
+                            selected="@(memberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_EXPIRED)">
+                        Hết hạn
+                    </option>
+                    <option value="@DatabaseConstansts.MEMBERS_MEMBERSTATUS_SUSPENDED"
+                            selected="@(memberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_SUSPENDED)">
+                        Bị tạm khóa
+                    </option>
+                    <option value="@DatabaseConstansts.MEMBERS_MEMBERSTATUS_CLOSED"
+                            selected="@(memberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_CLOSED)">
+                        Đã đóng thẻ
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <div class="input-group">
+                    <input type="text" name="searchValue" value="@searchValue" class="form-control"
+                           placeholder="Nhập tên độc giả cần tìm..." autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search"></i> Tìm kiếm
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-2 text-md-end">
+                <a href="/Member/Create" class="btn btn-success w-100 w-md-auto">
+                    <i class="bi bi-plus-lg"></i> Bổ sung
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Bảng danh sách độc giả -->
+    <div class="card-body p-0">
+        <div class="px-3 py-2 text-muted small border-bottom">
+            Có <strong>@rowCount</strong> độc giả — Trang <strong>@currentPage</strong> / <strong>@(pageCount == 0 ? 1 : pageCount)</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-nowrap">Mã thẻ</th>
+                        <th class="text-nowrap">Họ và tên</th>
+                        <th class="text-nowrap">Loại độc giả</th>
+                        <th class="text-nowrap">Liên hệ</th>
+                        <th class="text-center text-nowrap">Ngày đăng ký</th>
+                        <th class="text-center text-nowrap">Ngày hết hạn</th>
+                        <th class="text-center text-nowrap">Trạng thái</th>
+                        <th class="text-center text-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Không tìm thấy độc giả nào phù hợp.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-nowrap">@item.MemberCode</td>
+                                <td>
+                                    <div class="fw-medium text-nowrap">@item.FullName</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Organization))
+                                    {
+                                        <small class="text-muted text-nowrap d-block">@item.Organization</small>
+                                    }
+                                </td>
+                                <td class="text-nowrap">@item.TypeName</td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(item.Phone))
+                                    {
+                                        <div class="text-nowrap">
+                                            <i class="bi bi-telephone text-muted me-1"></i>@item.Phone
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.Email))
+                                    {
+                                        <small class="text-muted text-nowrap d-block">
+                                            <i class="bi bi-envelope me-1"></i>@item.Email
+                                        </small>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">@item.RegisteredAt.ToString("dd/MM/yyyy")</td>
+                                <td class="text-center text-nowrap">
+                                    @(item.ExpiredAt?.ToString("dd/MM/yyyy") ?? "Vô thời hạn")
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @switch (item.MemberStatus)
+                                    {
+                                        case DatabaseConstansts.MEMBERS_MEMBERSTATUS_ACTIVE:
+                                            <span class="badge text-bg-success">Đang hoạt động</span>
+                                            break;
+                                        case DatabaseConstansts.MEMBERS_MEMBERSTATUS_EXPIRED:
+                                            <span class="badge text-bg-warning">Hết hạn</span>
+                                            break;
+                                        case DatabaseConstansts.MEMBERS_MEMBERSTATUS_SUSPENDED:
+                                            <span class="badge text-bg-danger" title="@item.Notes">Bị tạm khóa</span>
+                                            break;
+                                        case DatabaseConstansts.MEMBERS_MEMBERSTATUS_CLOSED:
+                                            <span class="badge text-bg-secondary">Đã đóng thẻ</span>
+                                            break;
+                                        default:
+                                            <span class="badge text-bg-light">@item.MemberStatus</span>
+                                            break;
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="/Member/Edit/@item.MemberId" class="btn btn-sm btn-primary" title="Cập nhật thông tin">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+
+                                        @if (item.MemberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_ACTIVE
+                                                                        || item.MemberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_EXPIRED)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-info text-white" title="Gia hạn thẻ (+1 năm)"
+                                                    data-bs-toggle="modal" data-bs-target="#renewModal"
+                                                    data-member-id="@item.MemberId"
+                                                    data-member-code="@item.MemberCode"
+                                                    data-member-name="@item.FullName"
+                                                    data-expired-at="@(item.ExpiredAt?.ToString("dd/MM/yyyy") ?? "Vô thời hạn")">
+                                                <i class="bi bi-calendar-plus"></i>
+                                            </button>
+                                        }
+
+                                        @if (item.MemberStatus == DatabaseConstansts.MEMBERS_MEMBERSTATUS_SUSPENDED)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" title="Mở khóa thẻ"
+                                                    data-bs-toggle="modal" data-bs-target="#unlockModal"
+                                                    data-member-id="@item.MemberId"
+                                                    data-member-code="@item.MemberCode"
+                                                    data-member-name="@item.FullName">
+                                                <i class="bi bi-unlock"></i>
+                                            </button>
+                                        }
+                                        else if (item.MemberStatus != DatabaseConstansts.MEMBERS_MEMBERSTATUS_CLOSED)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-warning" title="Khóa thẻ độc giả"
+                                                    data-bs-toggle="modal" data-bs-target="#lockModal"
+                                                    data-member-id="@item.MemberId"
+                                                    data-member-code="@item.MemberCode"
+                                                    data-member-name="@item.FullName">
+                                                <i class="bi bi-lock"></i>
+                                            </button>
+                                        }
+
+                                        <a href="/Member/Delete/@item.MemberId" class="btn btn-sm btn-danger" title="Xóa độc giả">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Thanh phân trang -->
+    @if (pageCount > 1)
+    {
+        <div class="card-footer">
+            <nav aria-label="Phân trang độc giả">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage - 1, searchValue, memberTypeId, memberStatus })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @for (int p = 1; p <= pageCount; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = p, searchValue, memberTypeId, memberStatus })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage + 1, searchValue, memberTypeId, memberStatus })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Modal xác nhận gia hạn thẻ -->
+<div class="modal fade" id="renewModal" tabindex="-1" aria-labelledby="renewModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="renewForm" method="post" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="renewModalLabel">
+                        <i class="bi bi-calendar-plus-fill text-info me-1"></i> Gia hạn thẻ độc giả
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        Bạn có chắc chắn muốn gia hạn thẻ thêm <strong>1 năm</strong> cho độc giả
+                        <strong id="renewMemberName"></strong> (<span id="renewMemberCode" class="text-muted"></span>)?
+                    </p>
+                    <div class="alert alert-light border small mb-0">
+                        <div><strong>Ngày hết hạn hiện tại:</strong> <span id="renewCurrentExpiredAt"></span></div>
+                        <div class="text-muted mt-1">
+                            Nếu thẻ chưa hết hạn, thời hạn mới sẽ được cộng thêm 1 năm từ ngày hết hạn hiện tại; nếu đã hết hạn, thời hạn mới sẽ tính 1 năm kể từ hôm nay và tự động kích hoạt lại thẻ.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-info text-white">
+                        <i class="bi bi-calendar-plus"></i> Xác nhận gia hạn
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal nhập lý do khóa thẻ -->
+<div class="modal fade" id="lockModal" tabindex="-1" aria-labelledby="lockModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="lockForm" method="post" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="lockModalLabel">
+                        <i class="bi bi-lock-fill text-warning me-1"></i> Khóa thẻ độc giả
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        Bạn có chắc chắn muốn khóa thẻ của độc giả
+                        <strong id="lockMemberName"></strong> (<span id="lockMemberCode" class="text-muted"></span>)?
+                    </p>
+                    <div class="mb-3">
+                        <label for="lockReason" class="form-label">Lý do khóa thẻ (tùy chọn)</label>
+                        <textarea id="lockReason" name="reason" class="form-control" rows="3" maxlength="500"
+                                  placeholder="Nhập lý do tạm khóa thẻ..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-lock"></i> Xác nhận khóa
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal xác nhận mở khóa thẻ -->
+<div class="modal fade" id="unlockModal" tabindex="-1" aria-labelledby="unlockModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="unlockForm" method="post" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="unlockModalLabel">
+                        <i class="bi bi-unlock-fill text-success me-1"></i> Mở khóa thẻ độc giả
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        Bạn có chắc chắn muốn mở khóa thẻ cho độc giả
+                        <strong id="unlockMemberName"></strong> (<span id="unlockMemberCode" class="text-muted"></span>)?
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-unlock"></i> Xác nhận mở khóa
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const renewModal = document.getElementById('renewModal');
+        if (renewModal) {
+            renewModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const memberId = button.getAttribute('data-member-id');
+                const memberCode = button.getAttribute('data-member-code');
+                const memberName = button.getAttribute('data-member-name');
+                const expiredAt = button.getAttribute('data-expired-at');
+
+                document.getElementById('renewMemberName').textContent = memberName;
+                document.getElementById('renewMemberCode').textContent = memberCode;
+                document.getElementById('renewCurrentExpiredAt').textContent = expiredAt;
+                document.getElementById('renewForm').action = '/Member/Renew/' + memberId;
+            });
+        }
+
+        const lockModal = document.getElementById('lockModal');
+        if (lockModal) {
+            lockModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const memberId = button.getAttribute('data-member-id');
+                const memberCode = button.getAttribute('data-member-code');
+                const memberName = button.getAttribute('data-member-name');
+
+                document.getElementById('lockMemberName').textContent = memberName;
+                document.getElementById('lockMemberCode').textContent = memberCode;
+                document.getElementById('lockReason').value = '';
+                document.getElementById('lockForm').action = '/Member/Lock/' + memberId;
+            });
+        }
+
+        const unlockModal = document.getElementById('unlockModal');
+        if (unlockModal) {
+            unlockModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const memberId = button.getAttribute('data-member-id');
+                const memberCode = button.getAttribute('data-member-code');
+                const memberName = button.getAttribute('data-member-name');
+
+                document.getElementById('unlockMemberName').textContent = memberName;
+                document.getElementById('unlockMemberCode').textContent = memberCode;
+                document.getElementById('unlockForm').action = '/Member/Unlock/' + memberId;
+            });
+        }
+    </script>
+}

@@ -1,0 +1,123 @@
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@model MemberDTO
+
+@{
+    ViewBag.Title = "Xóa độc giả";
+    bool inUsed = ViewBag.InUsed ?? false;
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-danger card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="bi bi-exclamation-triangle text-danger"></i>
+            Xác nhận xóa độc giả
+        </h3>
+    </div>
+
+    <form action="/Member/Delete/@Model.MemberId" method="post">
+        <input type="hidden" name="MemberId" value="@Model.MemberId" />
+
+        <div class="card-body">
+            @if (inUsed)
+            {
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    Không thể xóa độc giả này vì đã có lịch sử mượn sách trong hệ thống!
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    Bạn có chắc chắn muốn xóa độc giả này không?
+                    <br />
+                    <strong>Thao tác này không thể hoàn tác!</strong>
+                </div>
+            }
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Mã số thẻ</label>
+                    <div class="form-control bg-light">@Model.MemberCode</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Họ và tên</label>
+                    <div class="form-control bg-light">@Model.FullName</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Loại độc giả</label>
+                    <div class="form-control bg-light">@Model.TypeName</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Email</label>
+                    <div class="form-control bg-light">@Model.Email</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Số điện thoại</label>
+                    <div class="form-control bg-light">@Model.Phone</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Đơn vị / Tổ chức</label>
+                    <div class="form-control bg-light">@Model.Organization</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Ngày đăng ký</label>
+                    <div class="form-control bg-light">@Model.RegisteredAt.ToString("dd/MM/yyyy")</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Ngày hết hạn</label>
+                    <div class="form-control bg-light">@(Model.ExpiredAt?.ToString("dd/MM/yyyy") ?? "Vô thời hạn")</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Trạng thái</label>
+                    <div>
+                        @switch (Model.MemberStatus)
+                        {
+                            case DatabaseConstansts.MEMBERS_MEMBERSTATUS_ACTIVE:
+                                <span class="badge text-bg-success">Đang hoạt động</span>
+                                break;
+                            case DatabaseConstansts.MEMBERS_MEMBERSTATUS_EXPIRED:
+                                <span class="badge text-bg-warning">Hết hạn</span>
+                                break;
+                            case DatabaseConstansts.MEMBERS_MEMBERSTATUS_SUSPENDED:
+                                <span class="badge text-bg-danger">Bị tạm khóa</span>
+                                break;
+                            case DatabaseConstansts.MEMBERS_MEMBERSTATUS_CLOSED:
+                                <span class="badge text-bg-secondary">Đã đóng thẻ</span>
+                                break;
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <div class="d-flex justify-content-end gap-2">
+                @if (!inUsed)
+                {
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Xác nhận xóa
+                    </button>
+                }
+                <a href="/Member/Index" class="btn btn-secondary">
+                    <i class="bi bi-x-circle"></i> Bỏ qua
+                </a>
+            </div>
+        </div>
+    </form>
+</div>

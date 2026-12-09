@@ -1,0 +1,336 @@
+﻿@using SLib23t1020077.Models.DTOS
+@using SLib23t1020077.WebApp
+@model IEnumerable<EmployeeDTO>
+
+@{
+    ViewBag.Title = "Quản lý nhân viên";
+    int currentPage = ViewBag.Page ?? 1;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
+    string searchValue = ViewBag.SearchValue ?? string.Empty;
+    string status = ViewBag.Status ?? string.Empty;
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+    <!-- Bộ lọc tìm kiếm + nút bổ sung -->
+    <div class="card-header">
+        <form action="/Employee" method="get" class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">-- Tất cả tình trạng --</option>
+                    <option value="working" selected="@(status == "working")">Đang làm việc</option>
+                    <option value="resigned" selected="@(status == "resigned")">Đã nghỉ việc</option>
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <div class="input-group">
+                    <input type="text" name="searchValue" value="@searchValue" class="form-control"
+                           placeholder="Nhập họ tên, email hoặc số điện thoại nhân viên..." autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search"></i> Tìm kiếm
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-3 text-md-end">
+                <a href="/Employee/Create" class="btn btn-success w-100 w-md-auto">
+                    <i class="bi bi-plus-lg"></i> Bổ sung
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Bảng danh sách nhân viên -->
+    <div class="card-body p-0">
+        <div class="px-3 py-2 text-muted small border-bottom">
+            Có <strong>@rowCount</strong> nhân viên — Trang <strong>@currentPage</strong> / <strong>@(pageCount == 0 ? 1 : pageCount)</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-nowrap">Mã NV</th>
+                        <th class="text-nowrap">Họ và tên</th>
+                        <th class="text-center text-nowrap">Ngày sinh</th>
+                        <th class="text-nowrap">Liên hệ</th>
+                        <th>Địa chỉ</th>
+                        <th class="text-center text-nowrap">Quyền</th>
+                        <th class="text-center text-nowrap">Mật khẩu</th>
+                        <th class="text-center text-nowrap">Tình trạng</th>
+                        <th class="text-center text-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                Không tìm thấy nhân viên nào phù hợp.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-nowrap">#@item.EmployeeId</td>
+                                <td class="fw-medium text-nowrap">@item.FullName</td>
+                                <td class="text-center text-nowrap">@item.DateOfBirth?.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div class="text-nowrap">
+                                        <i class="bi bi-envelope text-muted me-1"></i>@item.Email
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Phone))
+                                    {
+                                        <small class="text-muted text-nowrap d-block">
+                                            <i class="bi bi-telephone me-1"></i>@item.Phone
+                                        </small>
+                                    }
+                                </td>
+                                <td>
+                                    <small>@item.Address</small>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.SelectedRoles.Contains(WebUserRoles.Administrator))
+                                    {
+                                        <span class="badge text-bg-danger">Quản trị</span>
+                                    }
+                                    @if (item.SelectedRoles.Contains(WebUserRoles.Employee))
+                                    {
+                                        <span class="badge text-bg-primary">Nhân viên</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.HasPassword)
+                                    {
+                                        <span class="badge text-bg-info text-white">Đã thiết lập</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-light border text-muted">Chưa cấp</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.IsWorking)
+                                    {
+                                        <span class="badge text-bg-success">Đang làm việc</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">Đã nghỉ việc</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="/Employee/Edit/@item.EmployeeId" class="btn btn-sm btn-primary" title="Cập nhật thông tin">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+
+                                        @if (item.IsWorking)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-info text-white"
+                                                    title="@(item.HasPassword ? "Đặt lại mật khẩu" : "Cấp mật khẩu đăng nhập")"
+                                                    data-bs-toggle="modal" data-bs-target="#passwordModal"
+                                                    data-employee-id="@item.EmployeeId"
+                                                    data-employee-name="@item.FullName"
+                                                    data-employee-email="@item.Email"
+                                                    data-has-password="@item.HasPassword.ToString().ToLower()">
+                                                <i class="bi bi-key"></i>
+                                            </button>
+
+                                            <button type="button" class="btn btn-sm btn-warning" title="Cho nghỉ việc"
+                                                    data-bs-toggle="modal" data-bs-target="#workingModal"
+                                                    data-employee-id="@item.EmployeeId"
+                                                    data-employee-name="@item.FullName"
+                                                    data-target-working="false">
+                                                <i class="bi bi-person-dash"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" title="Khôi phục làm việc"
+                                                    data-bs-toggle="modal" data-bs-target="#workingModal"
+                                                    data-employee-id="@item.EmployeeId"
+                                                    data-employee-name="@item.FullName"
+                                                    data-target-working="true">
+                                                <i class="bi bi-person-check"></i>
+                                            </button>
+                                        }
+
+                                        <a href="/Employee/Delete/@item.EmployeeId" class="btn btn-sm btn-danger" title="Xóa nhân viên">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Thanh phân trang -->
+    @if (pageCount > 1)
+    {
+        <div class="card-footer">
+            <nav aria-label="Phân trang nhân viên">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage - 1, searchValue, status })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @for (int p = 1; p <= pageCount; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = p, searchValue, status })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage + 1, searchValue, status })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Modal Cấp / Đặt lại mật khẩu -->
+<div class="modal fade" id="passwordModal" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="passwordForm" method="post" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="passwordModalLabel">
+                        <i class="bi bi-key-fill text-info me-1"></i> <span id="passwordModalTitle">Cấp / Đặt lại mật khẩu</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3">
+                        Thiết lập mật khẩu đăng nhập cho nhân viên <strong id="pwdEmployeeName"></strong>
+                        (<span id="pwdEmployeeEmail" class="text-muted"></span>):
+                    </p>
+
+                    <div class="mb-3">
+                        <label for="newPassword" class="form-label">Mật khẩu mới <span class="text-danger">*</span></label>
+                        <input type="password" id="newPassword" name="newPassword" class="form-control"
+                               minlength="6" maxlength="50" required placeholder="Nhập mật khẩu từ 6 đến 50 ký tự..." />
+                    </div>
+
+                    <div class="mb-0">
+                        <label for="confirmPassword" class="form-label">Xác nhận mật khẩu mới <span class="text-danger">*</span></label>
+                        <input type="password" id="confirmPassword" name="confirmPassword" class="form-control"
+                               minlength="6" maxlength="50" required placeholder="Nhập lại mật khẩu mới..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-info text-white">
+                        <i class="bi bi-check-lg"></i> Lưu mật khẩu
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal xác nhận thay đổi tình trạng làm việc -->
+<div class="modal fade" id="workingModal" tabindex="-1" aria-labelledby="workingModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="workingForm" method="post" action="">
+                <input type="hidden" id="targetWorkingInput" name="isWorking" value="" />
+                <div class="modal-header">
+                    <h5 class="modal-title" id="workingModalLabel">Xác nhận tình trạng làm việc</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="workingModalMessage" class="mb-0"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" id="workingModalSubmitBtn" class="btn btn-primary">Xác nhận</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const passwordModal = document.getElementById('passwordModal');
+        if (passwordModal) {
+            passwordModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const empId = button.getAttribute('data-employee-id');
+                const empName = button.getAttribute('data-employee-name');
+                const empEmail = button.getAttribute('data-employee-email');
+                const hasPassword = button.getAttribute('data-has-password') === 'true';
+
+                document.getElementById('passwordModalTitle').textContent =
+                    hasPassword ? 'Đặt lại mật khẩu' : 'Cấp mật khẩu đăng nhập';
+                document.getElementById('pwdEmployeeName').textContent = empName;
+                document.getElementById('pwdEmployeeEmail').textContent = empEmail;
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+                document.getElementById('passwordForm').action = '/Employee/ResetPassword/' + empId;
+            });
+        }
+
+        const workingModal = document.getElementById('workingModal');
+        if (workingModal) {
+            workingModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const empId = button.getAttribute('data-employee-id');
+                const empName = button.getAttribute('data-employee-name');
+                const targetWorking = button.getAttribute('data-target-working') === 'true';
+
+                document.getElementById('workingForm').action = '/Employee/ToggleWorkingStatus/' + empId;
+                document.getElementById('targetWorkingInput').value = targetWorking;
+
+                const messageEl = document.getElementById('workingModalMessage');
+                const submitBtn = document.getElementById('workingModalSubmitBtn');
+
+                if (targetWorking) {
+                    messageEl.innerHTML = 'Bạn có chắc chắn muốn <strong>khôi phục trạng thái đang làm việc</strong> cho nhân viên <strong>' + empName + '</strong>?';
+                    submitBtn.className = 'btn btn-success';
+                    submitBtn.innerHTML = '<i class="bi bi-person-check"></i> Khôi phục làm việc';
+                } else {
+                    messageEl.innerHTML = 'Bạn có chắc chắn muốn chuyển nhân viên <strong>' + empName + '</strong> sang trạng thái <strong>đã nghỉ việc</strong> (ngừng quyền đăng nhập)?';
+                    submitBtn.className = 'btn btn-warning';
+                    submitBtn.innerHTML = '<i class="bi bi-person-dash"></i> Xác nhận nghỉ việc';
+                }
+            });
+        }
+    </script>
+}

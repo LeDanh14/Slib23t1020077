@@ -1,0 +1,67 @@
+@model Location
+@{
+}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0">@ViewBag.Title</h3>
+    </div>
+
+    <form asp-action="SaveData" method="post">
+        <div class="card-body">
+
+            <input type="hidden" asp-for="LocationId" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger">
+                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                    {
+                        <div>@error.ErrorMessage</div>
+                    }
+                </div>
+            }
+
+            <div class="mb-3">
+                <label for="LocationCode" class="form-label">Mã vị trí <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" asp-for="LocationCode" maxlength="30" placeholder="Nhập mã vị trí" autofocus required />
+            </div>
+            <div class="mb-3">
+                <label for="LocationName" class="form-label">Tên vị trí <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" asp-for="LocationName" maxlength="150" placeholder="Nhập tên vị trí" required />
+            </div>
+            <div class="mb-3">
+                <label for="Floor" class="form-label">Tầng</label>
+                <input type="text" class="form-control" asp-for="Floor" maxlength="30" placeholder="Nhập tầng" />
+            </div>
+            <div class="mb-3">
+                <label for="Room" class="form-label">Phòng</label>
+                <input type="text" class="form-control" asp-for="Room" maxlength="50" placeholder="Nhập phòng" />
+            </div>
+            <div class="mb-3">
+                <label for="Shelf" class="form-label">Kệ</label>
+                <input type="text" class="form-control" asp-for="Shelf" maxlength="50" placeholder="Nhập kệ" />
+            </div>
+            <div class="mb-3">
+                <label for="Description" class="form-label">Mô tả</label>
+                <textarea class="form-control" asp-for="Description" rows="3" maxlength="300" placeholder="Nhập mô tả"></textarea>
+            </div>
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="IsActive" />
+                    <label class="form-check-label" for="IsActive">Đang hoạt động</label>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Nút Lưu và Bỏ qua, căn phải -->
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Lưu
+            </button>
+            <a href="~/Location" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Bỏ qua
+            </a>
+        </div>
+    </form>
+</div>

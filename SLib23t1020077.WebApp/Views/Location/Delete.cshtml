@@ -1,0 +1,53 @@
+@model Location
+@{
+    ViewBag.Title = "Xóa nơi lưu trữ sách";
+}
+<div class="card card-danger card-outline">
+    <div class="card-header">
+        <h3 class="card-title mb-0 text-danger">
+            <i class="bi bi-exclamation-triangle-fill"></i> Xác nhận xóa nơi lưu trữ sách
+        </h3>
+    </div>
+
+    <form asp-action="Delete" asp-route-id="@Model.LocationId" method="post">
+        <div class="card-body">
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-warning mb-3" role="alert">@ViewBag.Error</div>
+            }
+
+            <div class="alert alert-danger mb-3" role="alert">
+                Bạn có chắc chắn muốn xóa nơi lưu trữ sách này không? Thao tác này không thể hoàn tác.
+            </div>
+
+            <dl class="row mb-0">
+            <dt class="col-sm-4">Mã:</dt>
+            <dd class="col-sm-8">@Model.LocationId</dd>
+
+            <dt class="col-sm-4">Mã vị trí:</dt>
+            <dd class="col-sm-8">@Model.LocationCode</dd>
+
+            <dt class="col-sm-4">Tên vị trí:</dt>
+            <dd class="col-sm-8">@Model.LocationName</dd>
+
+            <dt class="col-sm-4">Tầng:</dt>
+            <dd class="col-sm-8">@Model.Floor</dd>
+
+            <dt class="col-sm-4">Phòng:</dt>
+            <dd class="col-sm-8">@Model.Room</dd>
+
+            <dt class="col-sm-4">Kệ:</dt>
+            <dd class="col-sm-8">@Model.Shelf</dd>
+            </dl>
+        </div>
+
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash"></i> Xóa
+            </button>
+            <a href="~/Location" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Hủy
+            </a>
+        </div>
+    </form>
+</div>

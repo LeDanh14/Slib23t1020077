@@ -1,0 +1,105 @@
+@using SLib23t1020077.Models.DTOS
+@model EmployeeDTO
+
+@{
+    ViewBag.Title = "Xóa nhân viên";
+    bool inUsed = ViewBag.InUsed ?? false;
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-danger card-outline mb-4">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="bi bi-exclamation-triangle text-danger"></i>
+            Xác nhận xóa nhân viên
+        </h3>
+    </div>
+
+    <form action="/Employee/Delete/@Model.EmployeeId" method="post">
+        <input type="hidden" name="EmployeeId" value="@Model.EmployeeId" />
+
+        <div class="card-body">
+            @if (inUsed)
+            {
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    Không thể xóa nhân viên này vì đã có dữ liệu lập phiếu mượn trong hệ thống!
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    Bạn có chắc chắn muốn xóa nhân viên này không?
+                    <br />
+                    <strong>Thao tác này không thể hoàn tác!</strong>
+                </div>
+            }
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Mã nhân viên</label>
+                    <div class="form-control bg-light">#@Model.EmployeeId</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Họ và tên</label>
+                    <div class="form-control bg-light">@Model.FullName</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Ngày sinh</label>
+                    <div class="form-control bg-light">@Model.DateOfBirth?.ToString("dd/MM/yyyy")</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Email</label>
+                    <div class="form-control bg-light">@Model.Email</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Số điện thoại</label>
+                    <div class="form-control bg-light">@Model.Phone</div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label fw-bold">Tình trạng làm việc</label>
+                    <div>
+                        @if (Model.IsWorking)
+                        {
+                            <span class="badge text-bg-success">Đang làm việc</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">Đã nghỉ việc</span>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-0">
+                <label class="form-label fw-bold">Địa chỉ</label>
+                <div class="form-control bg-light">@Model.Address</div>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <div class="d-flex justify-content-end gap-2">
+                @if (!inUsed)
+                {
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Xác nhận xóa
+                    </button>
+                }
+                <a href="/Employee/Index" class="btn btn-secondary">
+                    <i class="bi bi-x-circle"></i> Bỏ qua
+                </a>
+            </div>
+        </div>
+    </form>
+</div>

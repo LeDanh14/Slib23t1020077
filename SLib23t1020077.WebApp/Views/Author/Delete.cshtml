@@ -1,0 +1,52 @@
+﻿@model Author
+@{
+    // Có thể thêm ViewBag.Title ở đây nếu cần
+}
+<div class="card card-danger card-outline">
+    <div class="card-header">
+        <h3 class="card-title mb-0 text-danger">
+            <i class="bi bi-exclamation-triangle-fill"></i> Xác nhận xóa tác giả
+        </h3>
+    </div>
+
+    <!-- Dùng Tag Helpers của ASP.NET Core cho chuẩn form -->
+    <form asp-controller="Author" asp-action="Delete" method="post">
+        
+        <!-- TRƯỜNG ẨN: Bắt buộc phải có để Controller (POST) nhận được ID cần xóa -->
+        <input type="hidden" asp-for="AuthorId" />
+
+        <div class="card-body">
+            <div class="alert alert-danger mb-3" role="alert">
+                Bạn có chắc chắn muốn xóa tác giả này không? Thao tác này không thể hoàn tác.
+            </div>
+
+            
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Mã tác giả:</dt>
+                <dd class="col-sm-9">@Model.AuthorId</dd>
+
+                <dt class="col-sm-3">Tên tác giả:</dt>
+                <dd class="col-sm-9">@Model.AuthorName</dd>
+
+                <dt class="col-sm-3">Ngày sinh:</dt>
+                <dd class="col-sm-9">
+                    @(Model.BirthDate.HasValue ? Model.BirthDate.Value.ToString("dd/MM/yyyy") : "")
+                </dd>
+
+                <dt class="col-sm-3">Ngày mất:</dt>
+                <dd class="col-sm-9">
+                    @(Model.DeathDate.HasValue ? Model.DeathDate.Value.ToString("dd/MM/yyyy") : "")
+                </dd>
+            </dl>
+        </div>
+
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash"></i> Xóa
+            </button>
+            <a href="/Author" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Hủy
+            </a>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,304 @@
+﻿@using SLib23t1020077.Models.DTOS
+@using SLib23t1020077.Models.Entities
+@model IEnumerable<BookDTO>
+
+@{
+    ViewBag.Title = "Quản lý sách";
+    int currentPage = ViewBag.Page ?? 1;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
+    string searchValue = ViewBag.SearchValue ?? string.Empty;
+    int categoryId = ViewBag.CategoryId ?? 0;
+    int publisherId = ViewBag.PublisherId ?? 0;
+    int languageId = ViewBag.LanguageId ?? 0;
+    string status = ViewBag.Status ?? string.Empty;
+
+    var categories = ViewBag.Categories as IEnumerable<Category> ?? Enumerable.Empty<Category>();
+    var publishers = ViewBag.Publishers as IEnumerable<Publisher> ?? Enumerable.Empty<Publisher>();
+    var languages = ViewBag.Languages as IEnumerable<Language> ?? Enumerable.Empty<Language>();
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+    <!-- Bộ lọc tìm kiếm + nút bổ sung -->
+    <div class="card-header">
+        <form action="/Book" method="get" class="row g-2 align-items-center">
+            <div class="col-md-2">
+                <select name="categoryId" class="form-select">
+                    <option value="0">-- Thể loại --</option>
+                    @foreach (var item in categories)
+                    {
+                        <option value="@item.CategoryId" selected="@(item.CategoryId == categoryId)">
+                            @item.CategoryName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <select name="publisherId" class="form-select">
+                    <option value="0">-- Nhà xuất bản --</option>
+                    @foreach (var item in publishers)
+                    {
+                        <option value="@item.PublisherId" selected="@(item.PublisherId == publisherId)">
+                            @item.PublisherName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <select name="languageId" class="form-select">
+                    <option value="0">-- Ngôn ngữ --</option>
+                    @foreach (var item in languages)
+                    {
+                        <option value="@item.LanguageId" selected="@(item.LanguageId == languageId)">
+                            @item.LanguageName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">-- Trạng thái --</option>
+                    <option value="active" selected="@(status == "active")">Đang lưu hành</option>
+                    <option value="inactive" selected="@(status == "inactive")">Ngừng lưu hành</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <div class="input-group">
+                    <input type="text" name="searchValue" value="@searchValue" class="form-control"
+                           placeholder="Nhan đề hoặc ISBN..." autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-1 text-md-end">
+                <a href="/Book/Create" class="btn btn-success w-100 text-nowrap" title="Bổ sung đầu sách mới">
+                    <i class="bi bi-plus-lg"></i> Thêm
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Bảng danh sách đầu sách -->
+    <div class="card-body p-0">
+        <div class="px-3 py-2 text-muted small border-bottom">
+            Có <strong>@rowCount</strong> đầu sách — Trang <strong>@currentPage</strong> / <strong>@(pageCount == 0 ? 1 : pageCount)</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-nowrap">ISBN</th>
+                        <th>Nhan đề &amp; Tác giả</th>
+                        <th>Thể loại</th>
+                        <th class="text-nowrap">NXB / Năm</th>
+                        <th class="text-center text-nowrap">Bản sao</th>
+                        <th class="text-center text-nowrap">Trạng thái</th>
+                        <th class="text-center text-nowrap">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                Không tìm thấy đầu sách nào phù hợp.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-nowrap">@(item.ISBN ?? "—")</td>
+                                <td>
+                                    <div class="fw-medium">@item.Title</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Subtitle))
+                                    {
+                                        <small class="text-muted d-block">@item.Subtitle</small>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(item.AuthorNames))
+                                    {
+                                        <small class="text-primary d-block">
+                                            <i class="bi bi-person me-1"></i>@item.AuthorNames
+                                        </small>
+                                    }
+                                </td>
+                                <td>
+                                    <small>@item.CategoryNames</small>
+                                </td>
+                                <td class="text-nowrap">
+                                    <div>@(item.PublisherName ?? "—")</div>
+                                    <small class="text-muted">
+                                        @(item.LanguageName ?? "") @(item.PublicationYear.HasValue ? $"({item.PublicationYear})" : "")
+                                    </small>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <a href="/Book/Copies/@item.BookId" class="badge text-bg-info text-white text-decoration-none"
+                                       title="Quản lý danh sách bản sao vật lý">
+                                        @item.AvailableCopies / @item.TotalCopies sẵn sàng
+                                    </a>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge text-bg-success">Đang lưu hành</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge text-bg-secondary">Ngừng lưu hành</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    <div class="d-inline-flex gap-1">
+                                        <a href="/Book/Copies/@item.BookId" class="btn btn-sm btn-info text-white" title="Quản lý bản sao sách">
+                                            <i class="bi bi-collection"></i>
+                                        </a>
+
+                                        <a href="/Book/Edit/@item.BookId" class="btn btn-sm btn-primary" title="Cập nhật thông tin đầu sách">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </a>
+
+                                        @if (item.IsActive)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-warning" title="Ngừng lưu hành sách"
+                                                    data-bs-toggle="modal" data-bs-target="#statusModal"
+                                                    data-book-id="@item.BookId"
+                                                    data-book-title="@item.Title"
+                                                    data-target-active="false">
+                                                <i class="bi bi-lock"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" title="Mở lưu hành sách"
+                                                    data-bs-toggle="modal" data-bs-target="#statusModal"
+                                                    data-book-id="@item.BookId"
+                                                    data-book-title="@item.Title"
+                                                    data-target-active="true">
+                                                <i class="bi bi-unlock"></i>
+                                            </button>
+                                        }
+
+                                        <a href="/Book/Delete/@item.BookId" class="btn btn-sm btn-danger" title="Xóa đầu sách">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Thanh phân trang -->
+    @if (pageCount > 1)
+    {
+        <div class="card-footer">
+            <nav aria-label="Phân trang đầu sách">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage - 1, searchValue, categoryId, publisherId, languageId, status })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @for (int p = 1; p <= pageCount; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = p, searchValue, categoryId, publisherId, languageId, status })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage + 1, searchValue, categoryId, publisherId, languageId, status })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Modal xác nhận thay đổi trạng thái lưu hành -->
+<div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="statusForm" method="post" action="">
+                <input type="hidden" id="targetActiveInput" name="isActive" value="" />
+                <div class="modal-header">
+                    <h5 class="modal-title" id="statusModalLabel">Xác nhận cập nhật trạng thái</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="statusModalMessage" class="mb-0"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" id="statusModalSubmitBtn" class="btn btn-primary">Xác nhận</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const statusModal = document.getElementById('statusModal');
+        if (statusModal) {
+            statusModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const bookId = button.getAttribute('data-book-id');
+                const bookTitle = button.getAttribute('data-book-title');
+                const targetActive = button.getAttribute('data-target-active') === 'true';
+
+                document.getElementById('statusForm').action = '/Book/ToggleStatus/' + bookId;
+                document.getElementById('targetActiveInput').value = targetActive;
+
+                const messageEl = document.getElementById('statusModalMessage');
+                const submitBtn = document.getElementById('statusModalSubmitBtn');
+
+                if (targetActive) {
+                    messageEl.innerHTML = 'Bạn có chắc chắn muốn <strong>mở lưu hành</strong> cho đầu sách <strong>' + bookTitle + '</strong>?';
+                    submitBtn.className = 'btn btn-success';
+                    submitBtn.innerHTML = '<i class="bi bi-unlock"></i> Mở lưu hành';
+                } else {
+                    messageEl.innerHTML = 'Bạn có chắc chắn muốn <strong>ngừng lưu hành</strong> đầu sách <strong>' + bookTitle + '</strong>?';
+                    submitBtn.className = 'btn btn-warning';
+                    submitBtn.innerHTML = '<i class="bi bi-lock"></i> Ngừng lưu hành';
+                }
+            });
+        }
+    </script>
+}

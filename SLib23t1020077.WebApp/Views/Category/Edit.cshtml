@@ -1,0 +1,62 @@
+@model Category
+@{
+    var parents = (ViewBag.ParentCategories as IEnumerable<Category>) ?? Enumerable.Empty<Category>();
+}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title mb-0">@ViewBag.Title</h3>
+    </div>
+
+    <form asp-action="SaveData" method="post">
+        <div class="card-body">
+
+            <input type="hidden" asp-for="CategoryId" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger">
+                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                    {
+                        <div>@error.ErrorMessage</div>
+                    }
+                </div>
+            }
+
+            <div class="mb-3">
+                <label for="CategoryName" class="form-label">Tên phân loại sách <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" asp-for="CategoryName" maxlength="150" placeholder="Nhập tên phân loại sách" autofocus required />
+            </div>
+            <div class="mb-3">
+                <label for="ParentCategoryId" class="form-label">Phân loại cha</label>
+                <select class="form-select" asp-for="ParentCategoryId">
+                    <option value="">-- Không có (phân loại gốc) --</option>
+                    @foreach (var parent in parents)
+                    {
+                        <option value="@parent.CategoryId">@parent.CategoryName</option>
+                    }
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="Description" class="form-label">Mô tả</label>
+                <textarea class="form-control" asp-for="Description" rows="3" maxlength="500" placeholder="Nhập mô tả"></textarea>
+            </div>
+            <div class="mb-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="IsActive" />
+                    <label class="form-check-label" for="IsActive">Đang hoạt động</label>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Nút Lưu và Bỏ qua, căn phải -->
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Lưu
+            </button>
+            <a href="~/Category" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Bỏ qua
+            </a>
+        </div>
+    </form>
+</div>

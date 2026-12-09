@@ -1,0 +1,275 @@
+﻿@using SLib23t1020077.Models.DTOS
+@using SLib23t1020077.Models.Entities
+@model BookDTO
+
+@{
+    var categories = ViewBag.Categories as IEnumerable<Category> ?? Enumerable.Empty<Category>();
+    var authors = ViewBag.Authors as IEnumerable<Author> ?? Enumerable.Empty<Author>();
+    var publishers = ViewBag.Publishers as IEnumerable<Publisher> ?? Enumerable.Empty<Publisher>();
+    var languages = ViewBag.Languages as IEnumerable<Language> ?? Enumerable.Empty<Language>();
+    bool isEdit = Model.BookId > 0;
+}
+
+<div class="card card-primary card-outline mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">@ViewBag.Title</h3>
+        @if (isEdit)
+        {
+            <a href="/Book/Copies/@Model.BookId" class="btn btn-sm btn-info text-white">
+                <i class="bi bi-collection"></i> Quản lý bản sao (@Model.AvailableCopies/@Model.TotalCopies)
+            </a>
+        }
+    </div>
+
+    <form asp-controller="Book" asp-action="SaveData" method="post" novalidate>
+        <div class="card-body">
+            <input type="hidden" asp-for="BookId" />
+            <div asp-validation-summary="All" class="small text-danger"></div>
+
+            <div class="row">
+                <!-- Nhan đề -->
+                <div class="col-md-8 mb-3">
+                    <label asp-for="Title" class="form-label">
+                        Nhan đề sách <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" asp-for="Title" class="form-control" maxlength="300"
+                           placeholder="Nhập nhan đề chính của sách..." autofocus />
+                    <span asp-validation-for="Title" class="small text-danger"></span>
+                </div>
+
+                <!-- ISBN -->
+                <div class="col-md-4 mb-3">
+                    <label asp-for="ISBN" class="form-label">Mã ISBN</label>
+                    <input type="text" asp-for="ISBN" class="form-control" maxlength="20"
+                           placeholder="Ví dụ: 978-604-2-12345-6" />
+                </div>
+            </div>
+
+            <!-- Phụ đề -->
+            <div class="mb-3">
+                <label asp-for="Subtitle" class="form-label">Phụ đề</label>
+                <input type="text" asp-for="Subtitle" class="form-control" maxlength="300"
+                       placeholder="Nhập phụ đề của sách (nếu có)..." />
+            </div>
+
+            <div class="row">
+                <!-- Nhà xuất bản -->
+                <div class="col-md-4 mb-3">
+                    <label asp-for="PublisherId" class="form-label">Nhà xuất bản</label>
+                    <select asp-for="PublisherId" class="form-select">
+                        <option value="">-- Chọn nhà xuất bản --</option>
+                        @foreach (var pub in publishers)
+                        {
+                            <option value="@pub.PublisherId">@pub.PublisherName</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Ngôn ngữ -->
+                <div class="col-md-4 mb-3">
+                    <label asp-for="LanguageId" class="form-label">Ngôn ngữ</label>
+                    <select asp-for="LanguageId" class="form-select">
+                        <option value="">-- Chọn ngôn ngữ --</option>
+                        @foreach (var lang in languages)
+                        {
+                            <option value="@lang.LanguageId">@lang.LanguageName</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Năm xuất bản -->
+                <div class="col-md-4 mb-3">
+                    <label asp-for="PublicationYear" class="form-label">Năm xuất bản</label>
+                    <input type="number" asp-for="PublicationYear" class="form-control" min="1000" max="9999"
+                           placeholder="Ví dụ: 2025" />
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Lần xuất bản -->
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Edition" class="form-label">Lần xuất bản / Tái bản</label>
+                    <input type="text" asp-for="Edition" class="form-control" maxlength="50"
+                           placeholder="Ví dụ: Tái bản lần 1" />
+                </div>
+
+                <!-- Số trang -->
+                <div class="col-md-6 mb-3">
+                    <label asp-for="PageCount" class="form-label">Số trang</label>
+                    <input type="number" asp-for="PageCount" class="form-control" min="1"
+                           placeholder="Nhập tổng số trang..." />
+                </div>
+            </div>
+
+            <!-- Chọn nhiều Thể loại -->
+            <div class="mb-3">
+                <label class="form-label">
+                    Thể loại sách <span class="text-danger">*</span>
+                </label>
+                <div class="border rounded p-3 bg-light" style="max-height: 180px; overflow-y: auto;">
+                    <div class="row g-2">
+                        @foreach (var cat in categories)
+                        {
+                            bool isChecked = Model.SelectedCategoryIds.Contains(cat.CategoryId);
+                            <div class="col-md-4 col-sm-6">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="SelectedCategoryIds"
+                                           value="@cat.CategoryId"
+                                           id="cat_@cat.CategoryId"
+                                           checked="@isChecked" />
+                                    <label class="form-check-label" for="cat_@cat.CategoryId">
+                                        @cat.CategoryName
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <span asp-validation-for="SelectedCategoryIds" class="small text-danger"></span>
+            </div>
+
+            <!-- Danh sách Tác giả -->
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0">
+                        Tác giả <span class="text-danger">*</span>
+                    </label>
+                    <button type="button" id="addAuthorRowBtn" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-plus-circle"></i> Thêm tác giả
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-0" id="authorsTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Tác giả</th>
+                                <th class="text-nowrap" style="width: 120px;">Thứ tự</th>
+                                <th>Vai trò / Đóng góp</th>
+                                <th class="text-center" style="width: 60px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Authors.Count; i++)
+                            {
+                                <tr>
+                                    <td>
+                                        <select name="Authors[@i].AuthorId" class="form-select">
+                                            <option value="0">-- Chọn tác giả --</option>
+                                            @foreach (var au in authors)
+                                            {
+                                                <option value="@au.AuthorId" selected="@(au.AuthorId == Model.Authors[i].AuthorId)">
+                                                    @au.AuthorName
+                                                </option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="Authors[@i].AuthorOrder"
+                                               value="@(Model.Authors[i].AuthorOrder > 0 ? Model.Authors[i].AuthorOrder : i + 1)"
+                                               min="1" class="form-control text-center" />
+                                    </td>
+                                    <td>
+                                        <input type="text" name="Authors[@i].Contribution"
+                                               value="@Model.Authors[i].Contribution"
+                                               maxlength="100" class="form-control"
+                                               placeholder="Ví dụ: Tác giả chính, Dịch giả..." />
+                                    </td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-author-btn" title="Xóa dòng">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <span asp-validation-for="Authors" class="small text-danger"></span>
+            </div>
+
+            <!-- Mô tả / Tóm tắt -->
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label">Mô tả / Tóm tắt nội dung</label>
+                <textarea asp-for="Description" class="form-control" rows="4"
+                          placeholder="Nhập tóm tắt nội dung sách..."></textarea>
+            </div>
+        </div>
+
+        <div class="card-footer">
+            <div class="d-flex justify-content-end gap-2">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i> Lưu
+                </button>
+                <a asp-action="Index" class="btn btn-secondary">
+                    <i class="bi bi-x-circle"></i> Bỏ qua
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Template option tác giả ẩn để JS nhân bản dòng -->
+<select id="authorOptionsTemplate" class="d-none">
+    <option value="0">-- Chọn tác giả --</option>
+    @foreach (var au in authors)
+    {
+        <option value="@au.AuthorId">@au.AuthorName</option>
+    }
+</select>
+
+@section Scripts {
+    <script>
+        (function () {
+            const tableBody = document.querySelector('#authorsTable tbody');
+            const addBtn = document.getElementById('addAuthorRowBtn');
+            const optionsHtml = document.getElementById('authorOptionsTemplate').innerHTML;
+
+            function reindexRows() {
+                const rows = tableBody.querySelectorAll('tr');
+                rows.forEach((row, index) => {
+                    row.querySelector('select').name = `Authors[${index}].AuthorId`;
+                    const inputs = row.querySelectorAll('input');
+                    inputs[0].name = `Authors[${index}].AuthorOrder`;
+                    inputs[1].name = `Authors[${index}].Contribution`;
+                });
+            }
+
+            addBtn.addEventListener('click', function () {
+                const nextIndex = tableBody.querySelectorAll('tr').length;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <select name="Authors[${nextIndex}].AuthorId" class="form-select">
+                            ${optionsHtml}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="number" name="Authors[${nextIndex}].AuthorOrder" value="${nextIndex + 1}" min="1" class="form-control text-center" />
+                    </td>
+                    <td>
+                        <input type="text" name="Authors[${nextIndex}].Contribution" maxlength="100" class="form-control" placeholder="Ví dụ: Tác giả chính, Dịch giả..." />
+                    </td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-author-btn" title="Xóa dòng">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            tableBody.addEventListener('click', function (e) {
+                const btn = e.target.closest('.remove-author-btn');
+                if (!btn) return;
+                if (tableBody.querySelectorAll('tr').length <= 1) {
+                    alert('Đầu sách phải có ít nhất một dòng tác giả.');
+                    return;
+                }
+                btn.closest('tr').remove();
+                reindexRows();
+            });
+        })();
+    </script>
+}

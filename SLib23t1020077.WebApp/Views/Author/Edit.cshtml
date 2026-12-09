@@ -1,0 +1,73 @@
+﻿@model Author
+@{
+}
+<div class="card">
+    <div class="card-header">
+        <!-- 1. Tự động đổi tiêu đề theo Create hoặc Edit -->
+        <h3 class="card-title mb-0">@ViewBag.Title</h3>
+    </div>
+
+    <form method="post" novalidate action="~/Author/SaveData">
+        <div class="card-body">
+
+            <!-- 2. Khung hiển thị thông báo lỗi từ khối catch của Controller -->
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @Html.ValidationSummary(false, "", new { @class = "mb-0" })
+                </div>
+            }
+
+            <input type="hidden" asp-for="AuthorId" />
+
+            <!-- Tên tác giả -->
+            <div class="mb-3">
+                <label for="AuthorName" class="form-label">
+                    Tên tác giả <span class="text-danger">*</span>
+                </label>
+                <input type="text" class="form-control" asp-for="AuthorName"
+                       maxlength="200" placeholder="Nhập tên tác giả" autofocus />
+            </div>
+
+            <!-- Tiểu sử -->
+            <div class="mb-3">
+                <label for="Biography" class="form-label">Tiểu sử</label>
+                <textarea class="form-control" asp-for="Biography" rows="5"
+                          placeholder="Nhập tiểu sử tác giả"></textarea>
+            </div>
+
+            <!-- Ngày sinh và ngày mất -->
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="BirthDate" class="form-label">Ngày sinh</label>
+                    <input type="date" class="form-control" asp-for="BirthDate" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label for="DeathDate" class="form-label">Ngày mất</label>
+                    <input type="date" class="form-control" asp-for="DeathDate" />
+                </div>
+            </div>
+
+            <!-- Đang hoạt động -->
+            <div class="mb-3">
+                <label for="IsActive" class="form-label d-block">Trạng thái</label>
+                <div class="form-check form-switch">
+                    <!-- 3. Dùng asp-for để tự động check/uncheck đúng dữ liệu từ DB -->
+                    <input class="form-check-input" type="checkbox" role="switch" asp-for="IsActive" />
+                    <label class="form-check-label" for="IsActive">Đang hoạt động</label>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Nút Lưu và Bỏ qua, căn phải -->
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Lưu
+            </button>
+            <a href="~/Author" class="btn btn-secondary">
+                <i class="bi bi-x-lg"></i> Bỏ qua
+            </a>
+        </div>
+    </form>
+</div>
