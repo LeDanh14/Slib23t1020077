@@ -102,7 +102,15 @@ public class BookController(
         {
             ViewBag.Title = "Bổ sung đầu sách mới";
             await PopulateDropdownsAsync(isCreate: true);
-            return View("Create", new BookDTO { BookId = 0 });
+            var model = new BookDTO
+            {
+                BookId = 0,
+                Authors = new List<BookAuthorDTO>
+            {
+                new BookAuthorDTO { AuthorOrder = 1 }
+            }
+            };
+            return View("Edit", model);
         }
         catch (Exception ex)
         {
@@ -264,22 +272,38 @@ public class BookController(
     // =====================================================================
 
     /// <summary>
-    /// Giao diện quản lý các bản sao sách của một đầu sách
+    /// Giao diện quản lý các bản sao sách của một đầu sách (có phân trang)
     /// </summary>
     /// <param name="id">Mã đầu sách</param>
-    public async Task<IActionResult> Copies(int id)
+    /// <param name="page">Trang hiện tại</param>
+    public async Task<IActionResult> Copies(int id, int page = 1)
     {
         try
         {
+            if (page <= 0) page = 1;
+
             var book = await _bookService.GetAsync(id);
             if (book == null)
                 return RedirectToAction(nameof(Index));
 
+            var allCopies = (await _bookService.ListCopiesByBookAsync(id)).ToList();
+            int rowCount = allCopies.Count;
+            int pageCount = (int)Math.Ceiling((double)rowCount / DefaultPageSize);
+            if (pageCount > 0 && page > pageCount)
+                page = pageCount;
+
+            var pagedCopies = allCopies
+                .Skip((page - 1) * DefaultPageSize)
+                .Take(DefaultPageSize)
+                .ToList();
+
             ViewBag.Book = book;
             ViewBag.Locations = (await _locationService.ListAsync()).Where(l => l.IsActive).ToList();
+            ViewBag.Page = page;
+            ViewBag.RowCount = rowCount;
+            ViewBag.PageCount = pageCount;
 
-            var copies = await _bookService.ListCopiesByBookAsync(id);
-            return View(copies);
+            return View(pagedCopies);
         }
         catch (Exception ex)
         {
@@ -368,6 +392,117 @@ public class BookController(
     }
 
     /// <summary>
+    /// Chuyển vị trí lưu trữ hàng loạt cho nhiều bản sao
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> BulkMoveCopies(int bookId, List<int>? copyIds, int? locationId, bool selectAll = false)
+    {
+        try
+        {
+            var ids = selectAll
+                ? (await _bookService.ListCopiesByBookAsync(bookId))
+                    .Where(c => c.CopyStatus != DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN)
+                    .Select(c => c.BookCopyId)
+                    .ToList()
+                : (copyIds ?? new List<int>()).Where(id => id > 0).Distinct().ToList();
+
+            if (ids.Count == 0)
+                throw new Exception("Vui lòng chọn ít nhất một bản sao cần chuyển vị trí.");
+
+            int updatedCount = 0;
+            foreach (int copyId in ids)
+            {
+                var existing = await _bookService.GetCopyAsync(copyId);
+                if (existing == null || existing.BookId != bookId)
+                    continue;
+
+                if (existing.CopyStatus == DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN)
+                    continue;
+
+                var copy = new BookCopy
+                {
+                    BookCopyId = existing.BookCopyId,
+                    BookId = existing.BookId,
+                    LocationId = locationId,
+                    AcquisitionDate = existing.AcquisitionDate,
+                    AcquisitionPrice = existing.AcquisitionPrice,
+                    CopyCondition = existing.CopyCondition,
+                    CopyStatus = existing.CopyStatus,
+                    Notes = existing.Notes
+                };
+
+                if (await _bookService.UpdateCopyAsync(copy))
+                    updatedCount++;
+            }
+
+            TempData["Success"] = $"Đã chuyển vị trí cho {updatedCount} bản sao.";
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Copies), new { id = bookId });
+    }
+
+    /// <summary>
+    /// Xóa hàng loạt nhiều bản sao khỏi kho
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> BulkDeleteCopies(int bookId, List<int>? copyIds, bool selectAll = false)
+    {
+        try
+        {
+            var ids = selectAll
+                ? (await _bookService.ListCopiesByBookAsync(bookId))
+                    .Where(c => c.CopyStatus != DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN)
+                    .Select(c => c.BookCopyId)
+                    .ToList()
+                : (copyIds ?? new List<int>()).Where(id => id > 0).Distinct().ToList();
+
+            if (ids.Count == 0)
+                throw new Exception("Vui lòng chọn ít nhất một bản sao cần xóa.");
+
+            int deletedCount = 0;
+            int skippedCount = 0;
+
+            foreach (int copyId in ids)
+            {
+                var existing = await _bookService.GetCopyAsync(copyId);
+                if (existing == null || existing.BookId != bookId)
+                    continue;
+
+                try
+                {
+                    if (await _bookService.DeleteCopyAsync(copyId))
+                        deletedCount++;
+                }
+                catch (Exception)
+                {
+                    skippedCount++;
+                }
+            }
+
+            if (deletedCount > 0)
+            {
+                TempData["Success"] = skippedCount > 0
+                    ? $"Đã xóa {deletedCount} bản sao. Bỏ qua {skippedCount} bản sao đang mượn hoặc đã có lịch sử mượn trả."
+                    : $"Đã xóa {deletedCount} bản sao khỏi kho.";
+            }
+            else if (skippedCount > 0)
+            {
+                TempData["Error"] = "Không thể xóa các bản sao đã chọn vì đang được mượn hoặc đã có lịch sử mượn trả.";
+            }
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Copies), new { id = bookId });
+    }
+
+    /// <summary>
     /// Xóa một bản sao sách khỏi kho
     /// </summary>
     [HttpPost]
@@ -401,14 +536,14 @@ public class BookController(
     private async Task PopulateDropdownsAsync(bool isCreate)
     {
         var publishers = await _publisherService.ListAsync();
+        var categories = await _categoryService.ListAsync();
+        var authors = await _authorService.ListAsync();
+        var languages = await _languageService.ListAsync();
+
         ViewBag.Publishers = isCreate ? publishers.Where(p => p.IsActive).ToList() : publishers.ToList();
-
-        if (isCreate)
-            return;
-
-        ViewBag.Categories = (await _categoryService.ListAsync()).ToList();
-        ViewBag.Authors = (await _authorService.ListAsync()).ToList();
-        ViewBag.Languages = (await _languageService.ListAsync()).ToList();
+        ViewBag.Categories = isCreate ? categories.Where(c => c.IsActive).ToList() : categories.ToList();
+        ViewBag.Authors = isCreate ? authors.Where(a => a.IsActive).ToList() : authors.ToList();
+        ViewBag.Languages = isCreate ? languages.Where(l => l.IsActive).ToList() : languages.ToList();
     }
 
     /// <summary>
@@ -421,7 +556,7 @@ public class BookController(
         {
             ViewBag.Title = isCreate ? "Bổ sung đầu sách mới" : "Cập nhật thông tin đầu sách";
             await PopulateDropdownsAsync(isCreate);
-            return View(isCreate ? "Create" : "Edit", data);
+            return View("Edit", data);
         }
         catch (Exception ex)
         {

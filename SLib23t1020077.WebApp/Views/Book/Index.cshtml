@@ -18,18 +18,18 @@
     var languages = ViewBag.Languages as IEnumerable<Language> ?? Enumerable.Empty<Language>();
 }
 
-@if (TempData["SuccessMessage"] != null)
+@if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
 
-@if (TempData["ErrorMessage"] != null)
+@if (TempData["Error"] != null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
@@ -39,53 +39,74 @@
     <div class="card-header">
         <form action="/Book" method="get" class="row g-2 align-items-center">
             <div class="col-md-2">
-                <select name="categoryId" class="form-select">
-                    <option value="0">-- Thể loại --</option>
-                    @foreach (var item in categories)
-                    {
-                        <option value="@item.CategoryId" selected="@(item.CategoryId == categoryId)">
-                            @item.CategoryName
-                        </option>
-                    }
-                </select>
+                @{
+                    var selectedCategory = categories.FirstOrDefault(c => c.CategoryId == categoryId);
+                }
+                <div class="position-relative">
+                    <input type="hidden" name="categoryId" id="filterCategoryId" value="@categoryId" />
+                    <input type="text" id="filterCategoryText"
+                           value="@(selectedCategory?.CategoryName ?? "")"
+                           class="form-control" placeholder="-- Thể loại --" autocomplete="off" />
+                    <div id="filterCategorySuggestions"
+                         class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                         style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                </div>
             </div>
 
             <div class="col-md-2">
-                <select name="publisherId" class="form-select">
-                    <option value="0">-- Nhà xuất bản --</option>
-                    @foreach (var item in publishers)
-                    {
-                        <option value="@item.PublisherId" selected="@(item.PublisherId == publisherId)">
-                            @item.PublisherName
-                        </option>
-                    }
-                </select>
+                @{
+                    var selectedPublisher = publishers.FirstOrDefault(p => p.PublisherId == publisherId);
+                }
+                <div class="position-relative">
+                    <input type="hidden" name="publisherId" id="filterPublisherId" value="@publisherId" />
+                    <input type="text" id="filterPublisherText"
+                           value="@(selectedPublisher?.PublisherName ?? "")"
+                           class="form-control" placeholder="-- Nhà xuất bản --" autocomplete="off" />
+                    <div id="filterPublisherSuggestions"
+                         class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                         style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                </div>
             </div>
 
             <div class="col-md-2">
-                <select name="languageId" class="form-select">
-                    <option value="0">-- Ngôn ngữ --</option>
-                    @foreach (var item in languages)
-                    {
-                        <option value="@item.LanguageId" selected="@(item.LanguageId == languageId)">
-                            @item.LanguageName
-                        </option>
-                    }
-                </select>
+                @{
+                    var selectedLanguage = languages.FirstOrDefault(l => l.LanguageId == languageId);
+                }
+                <div class="position-relative">
+                    <input type="hidden" name="languageId" id="filterLanguageId" value="@languageId" />
+                    <input type="text" id="filterLanguageText"
+                           value="@(selectedLanguage?.LanguageName ?? "")"
+                           class="form-control" placeholder="-- Ngôn ngữ --" autocomplete="off" />
+                    <div id="filterLanguageSuggestions"
+                         class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                         style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                </div>
             </div>
 
             <div class="col-md-2">
-                <select name="status" class="form-select">
-                    <option value="">-- Trạng thái --</option>
-                    <option value="active" selected="@(status == "active")">Đang lưu hành</option>
-                    <option value="inactive" selected="@(status == "inactive")">Ngừng lưu hành</option>
-                </select>
+                @{
+                    string statusText = status switch
+                    {
+                        "active" => "Đang lưu hành",
+                        "inactive" => "Ngừng lưu hành",
+                        _ => ""
+                    };
+                }
+                <div class="position-relative">
+                    <input type="hidden" name="status" id="filterStatusId" value="@status" />
+                    <input type="text" id="filterStatusText"
+                           value="@statusText"
+                           class="form-control" placeholder="-- Trạng thái --" autocomplete="off" />
+                    <div id="filterStatusSuggestions"
+                         class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                         style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                </div>
             </div>
 
             <div class="col-md-3">
                 <div class="input-group">
                     <input type="text" name="searchValue" value="@searchValue" class="form-control"
-                           placeholder="Nhan đề hoặc ISBN..." autocomplete="off" />
+                           placeholder="Tiêu đề..." autocomplete="off" />
                     <button class="btn btn-primary" type="submit">
                         <i class="bi bi-search"></i>
                     </button>
@@ -110,8 +131,7 @@
             <table class="table table-bordered table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th class="text-nowrap">ISBN</th>
-                        <th>Nhan đề &amp; Tác giả</th>
+                        <th>Tiêu đề &amp; Tác giả</th>
                         <th>Thể loại</th>
                         <th class="text-nowrap">NXB / Năm</th>
                         <th class="text-center text-nowrap">Bản sao</th>
@@ -123,7 +143,7 @@
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">
+                            <td colspan="6" class="text-center text-muted py-4">
                                 Không tìm thấy đầu sách nào phù hợp.
                             </td>
                         </tr>
@@ -133,19 +153,42 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td class="fw-semibold text-nowrap">@(item.ISBN ?? "—")</td>
                                 <td>
-                                    <div class="fw-medium">@item.Title</div>
-                                    @if (!string.IsNullOrWhiteSpace(item.Subtitle))
-                                    {
-                                        <small class="text-muted d-block">@item.Subtitle</small>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(item.AuthorNames))
-                                    {
-                                        <small class="text-primary d-block">
-                                            <i class="bi bi-person me-1"></i>@item.AuthorNames
-                                        </small>
-                                    }
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <div>
+                                            <div class="fw-medium">@item.Title</div>
+                                            @if (!string.IsNullOrWhiteSpace(item.Subtitle))
+                                            {
+                                                <small class="text-muted d-block">@item.Subtitle</small>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(item.AuthorNames))
+                                            {
+                                                <small class="text-primary d-block">
+                                                    <i class="bi bi-person me-1"></i>@item.AuthorNames
+                                                </small>
+                                            }
+                                        </div>
+
+                                        <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" title="Xem chi tiết sách"
+                                                data-bs-toggle="modal" data-bs-target="#detailModal"
+                                                data-title="@item.Title"
+                                                data-subtitle="@(item.Subtitle ?? "")"
+                                                data-isbn="@(item.ISBN ?? "—")"
+                                                data-authors="@(string.IsNullOrWhiteSpace(item.AuthorNames) ? "—" : item.AuthorNames)"
+                                                data-categories="@(string.IsNullOrWhiteSpace(item.CategoryNames) ? "—" : item.CategoryNames)"
+                                                data-publisher="@(item.PublisherName ?? "—")"
+                                                data-language="@(item.LanguageName ?? "—")"
+                                                data-year="@(item.PublicationYear?.ToString() ?? "—")"
+                                                data-edition="@(item.Edition ?? "—")"
+                                                data-pages="@(item.PageCount?.ToString() ?? "—")"
+                                                data-copies="@item.AvailableCopies / @item.TotalCopies sẵn sàng"
+                                                data-status="@(item.IsActive ? "Đang lưu hành" : "Ngừng lưu hành")"
+                                                data-created="@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")"
+                                                data-updated="@(item.UpdatedAt?.ToString("dd/MM/yyyy HH:mm") ?? "Chưa cập nhật")"
+                                                data-description="@(item.Description ?? "Chưa có mô tả.")">
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+                                    </div>
                                 </td>
                                 <td>
                                     <small>@item.CategoryNames</small>
@@ -157,34 +200,39 @@
                                     </small>
                                 </td>
                                 <td class="text-center text-nowrap">
-                                    <a href="/Book/Copies/@item.BookId" class="badge text-bg-info text-white text-decoration-none"
+                                    <a href="/Book/Copies/@item.BookId"
+                                       class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-decoration-none"
                                        title="Quản lý danh sách bản sao vật lý">
-                                        @item.AvailableCopies / @item.TotalCopies sẵn sàng
+                                        @item.AvailableCopies / @item.TotalCopies bản
                                     </a>
                                 </td>
                                 <td class="text-center text-nowrap">
                                     @if (item.IsActive)
                                     {
-                                        <span class="badge text-bg-success">Đang lưu hành</span>
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                                            Đang lưu hành
+                                        </span>
                                     }
                                     else
                                     {
-                                        <span class="badge text-bg-secondary">Ngừng lưu hành</span>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
+                                            Ngừng lưu hành
+                                        </span>
                                     }
                                 </td>
                                 <td class="text-center text-nowrap">
                                     <div class="d-inline-flex gap-1">
-                                        <a href="/Book/Copies/@item.BookId" class="btn btn-sm btn-info text-white" title="Quản lý bản sao sách">
-                                            <i class="bi bi-collection"></i>
+                                        <a href="/Book/Copies/@item.BookId" class="btn btn-sm btn-outline-info" title="Quản lý bản sao sách">
+                                            <i class="bi bi-journals"></i>
                                         </a>
 
-                                        <a href="/Book/Edit/@item.BookId" class="btn btn-sm btn-primary" title="Cập nhật thông tin đầu sách">
-                                            <i class="bi bi-pencil-square"></i>
+                                        <a href="/Book/Edit/@item.BookId" class="btn btn-sm btn-outline-primary" title="Cập nhật thông tin đầu sách">
+                                            <i class="bi bi-pencil"></i>
                                         </a>
 
                                         @if (item.IsActive)
                                         {
-                                            <button type="button" class="btn btn-sm btn-warning" title="Ngừng lưu hành sách"
+                                            <button type="button" class="btn btn-sm btn-outline-warning" title="Ngừng lưu hành sách"
                                                     data-bs-toggle="modal" data-bs-target="#statusModal"
                                                     data-book-id="@item.BookId"
                                                     data-book-title="@item.Title"
@@ -194,7 +242,7 @@
                                         }
                                         else
                                         {
-                                            <button type="button" class="btn btn-sm btn-success" title="Mở lưu hành sách"
+                                            <button type="button" class="btn btn-sm btn-outline-success" title="Mở lưu hành sách"
                                                     data-bs-toggle="modal" data-bs-target="#statusModal"
                                                     data-book-id="@item.BookId"
                                                     data-book-title="@item.Title"
@@ -203,8 +251,8 @@
                                             </button>
                                         }
 
-                                        <a href="/Book/Delete/@item.BookId" class="btn btn-sm btn-danger" title="Xóa đầu sách">
-                                            <i class="bi bi-trash"></i>
+                                        <a href="/Book/Delete/@item.BookId" class="btn btn-sm btn-outline-danger" title="Xóa đầu sách">
+                                            <i class="bi bi-trash3"></i>
                                         </a>
                                     </div>
                                 </td>
@@ -219,9 +267,17 @@
     <!-- Thanh phân trang -->
     @if (pageCount > 1)
     {
+        int startPage = Math.Max(1, currentPage - 2);
+        int endPage = Math.Min(pageCount, currentPage + 2);
+        if (endPage - startPage < 4)
+        {
+            if (startPage == 1) endPage = Math.Min(pageCount, startPage + 4);
+            else if (endPage == pageCount) startPage = Math.Max(1, endPage - 4);
+        }
+
         <div class="card-footer">
             <nav aria-label="Phân trang đầu sách">
-                <ul class="pagination justify-content-center mb-0">
+                <ul class="pagination justify-content-center flex-wrap mb-0">
                     <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
                         <a class="page-link"
                            href="@Url.Action("Index", new { page = currentPage - 1, searchValue, categoryId, publisherId, languageId, status })">
@@ -229,12 +285,40 @@
                         </a>
                     </li>
 
-                    @for (int p = 1; p <= pageCount; p++)
+                    @if (startPage > 1)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = 1, searchValue, categoryId, publisherId, languageId, status })">
+                                1
+                            </a>
+                        </li>
+                        if (startPage > 2)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                    }
+
+                    @for (int p = startPage; p <= endPage; p++)
                     {
                         <li class="page-item @(p == currentPage ? "active" : "")">
                             <a class="page-link"
                                href="@Url.Action("Index", new { page = p, searchValue, categoryId, publisherId, languageId, status })">
                                 @p
+                            </a>
+                        </li>
+                    }
+
+                    @if (endPage < pageCount)
+                    {
+                        if (endPage < pageCount - 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = pageCount, searchValue, categoryId, publisherId, languageId, status })">
+                                @pageCount
                             </a>
                         </li>
                     }
@@ -273,8 +357,147 @@
     </div>
 </div>
 
+<!-- Modal xem chi tiết đầu sách -->
+<div class="modal fade" id="detailModal" tabindex="-1" aria-labelledby="detailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailModalLabel">Chi tiết đầu sách</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <h5 id="dtTitle" class="fw-bold mb-1"></h5>
+                <p id="dtSubtitle" class="text-muted mb-3 d-none"></p>
+
+                <div class="row g-2 small mt-2">
+                    <div class="col-md-6"><strong>Mã ISBN:</strong> <span id="dtIsbn"></span></div>
+                    <div class="col-md-6"><strong>Trạng thái:</strong> <span id="dtStatus"></span></div>
+
+                    <div class="col-md-6"><strong>Tác giả:</strong> <span id="dtAuthors"></span></div>
+                    <div class="col-md-6"><strong>Thể loại:</strong> <span id="dtCategories"></span></div>
+
+                    <div class="col-md-6"><strong>Nhà xuất bản:</strong> <span id="dtPublisher"></span></div>
+                    <div class="col-md-6"><strong>Ngôn ngữ:</strong> <span id="dtLanguage"></span></div>
+
+                    <div class="col-md-6"><strong>Năm xuất bản:</strong> <span id="dtYear"></span></div>
+                    <div class="col-md-6"><strong>Lần tái bản:</strong> <span id="dtEdition"></span></div>
+
+                    <div class="col-md-6"><strong>Số trang:</strong> <span id="dtPages"></span></div>
+                    <div class="col-md-6"><strong>Tồn kho:</strong> <span id="dtCopies"></span></div>
+
+                    <div class="col-md-6"><strong>Ngày tạo:</strong> <span id="dtCreated"></span></div>
+                    <div class="col-md-6"><strong>Cập nhật cuối:</strong> <span id="dtUpdated"></span></div>
+                </div>
+
+                <hr />
+                <div class="small">
+                    <strong class="d-block mb-1">Mô tả / Tóm tắt:</strong>
+                    <p id="dtDescription" class="mb-0 text-break" style="white-space: pre-line;"></p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<datalist id="filterCategoriesDatalist">
+    @foreach (var item in categories)
+    {
+        <option value="@item.CategoryName" data-id="@item.CategoryId"></option>
+    }
+</datalist>
+
+<datalist id="filterPublishersDatalist">
+    @foreach (var item in publishers)
+    {
+        <option value="@item.PublisherName" data-id="@item.PublisherId"></option>
+    }
+</datalist>
+
+<datalist id="filterLanguagesDatalist">
+    @foreach (var item in languages)
+    {
+        <option value="@item.LanguageName" data-id="@item.LanguageId"></option>
+    }
+</datalist>
+
+<datalist id="filterStatusDatalist">
+    <option value="Đang lưu hành" data-id="active"></option>
+    <option value="Ngừng lưu hành" data-id="inactive"></option>
+</datalist>
+
 @section Scripts {
     <script>
+        function normalizeText(str) {
+            return (str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd');
+        }
+
+        function setupFilterSearch(textId, hiddenId, boxId, datalistId, defaultVal, allLabel) {
+            const textInput = document.getElementById(textId);
+            const hiddenInput = document.getElementById(hiddenId);
+            const box = document.getElementById(boxId);
+            if (!textInput || !hiddenInput || !box) return;
+
+            const items = Array.from(document.querySelectorAll(`#${datalistId} option`)).map(opt => ({
+                id: opt.getAttribute('data-id'),
+                name: opt.value
+            }));
+
+            function render() {
+                const keyword = normalizeText(textInput.value.trim());
+                const matches = keyword === ''
+                    ? items.slice(0, 20)
+                    : items.filter(x => normalizeText(x.name).includes(keyword)).slice(0, 20);
+
+                let html = `<button type="button" class="list-group-item list-group-item-action bg-white text-muted py-1 px-2 small filter-suggest-item" data-id="${defaultVal}" data-name="">${allLabel}</button>`;
+                if (matches.length === 0) {
+                    html += '<div class="list-group-item text-muted small bg-white">Không tìm thấy</div>';
+                } else {
+                    html += matches.map(x =>
+                        `<button type="button" class="list-group-item list-group-item-action bg-white text-dark py-1 px-2 small filter-suggest-item" data-id="${x.id}" data-name="${x.name.replace(/"/g, '&quot;')}">${x.name}</button>`
+                    ).join('');
+                }
+                box.innerHTML = html;
+                box.classList.remove('d-none');
+            }
+
+            textInput.addEventListener('focus', render);
+
+            textInput.addEventListener('input', function () {
+                const val = textInput.value.trim();
+                const exact = items.find(x => normalizeText(x.name) === normalizeText(val));
+                hiddenInput.value = exact ? exact.id : defaultVal;
+                render();
+            });
+
+            box.addEventListener('mousedown', function (e) {
+                const btn = e.target.closest('.filter-suggest-item');
+                if (!btn) return;
+                e.preventDefault();
+                hiddenInput.value = btn.getAttribute('data-id');
+                textInput.value = btn.getAttribute('data-name');
+                box.classList.add('d-none');
+            });
+        }
+
+        setupFilterSearch('filterCategoryText', 'filterCategoryId', 'filterCategorySuggestions', 'filterCategoriesDatalist', '0', '-- Tất cả thể loại --');
+        setupFilterSearch('filterPublisherText', 'filterPublisherId', 'filterPublisherSuggestions', 'filterPublishersDatalist', '0', '-- Tất cả NXB --');
+        setupFilterSearch('filterLanguageText', 'filterLanguageId', 'filterLanguageSuggestions', 'filterLanguagesDatalist', '0', '-- Tất cả ngôn ngữ --');
+        setupFilterSearch('filterStatusText', 'filterStatusId', 'filterStatusSuggestions', 'filterStatusDatalist', '', '-- Tất cả trạng thái --');
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.position-relative')) {
+                document.querySelectorAll('#filterCategorySuggestions, #filterPublisherSuggestions, #filterLanguageSuggestions, #filterStatusSuggestions')
+                    .forEach(b => b.classList.add('d-none'));
+            }
+        });
+
         const statusModal = document.getElementById('statusModal');
         if (statusModal) {
             statusModal.addEventListener('show.bs.modal', function (event) {
@@ -298,6 +521,38 @@
                     submitBtn.className = 'btn btn-warning';
                     submitBtn.innerHTML = '<i class="bi bi-lock"></i> Ngừng lưu hành';
                 }
+            });
+        }
+
+        const detailModal = document.getElementById('detailModal');
+        if (detailModal) {
+            detailModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('dtTitle').textContent = btn.getAttribute('data-title');
+
+                const subtitle = btn.getAttribute('data-subtitle');
+                const subtitleEl = document.getElementById('dtSubtitle');
+                if (subtitle) {
+                    subtitleEl.textContent = subtitle;
+                    subtitleEl.classList.remove('d-none');
+                } else {
+                    subtitleEl.textContent = '';
+                    subtitleEl.classList.add('d-none');
+                }
+
+                document.getElementById('dtIsbn').textContent = btn.getAttribute('data-isbn');
+                document.getElementById('dtAuthors').textContent = btn.getAttribute('data-authors');
+                document.getElementById('dtCategories').textContent = btn.getAttribute('data-categories');
+                document.getElementById('dtPublisher').textContent = btn.getAttribute('data-publisher');
+                document.getElementById('dtLanguage').textContent = btn.getAttribute('data-language');
+                document.getElementById('dtYear').textContent = btn.getAttribute('data-year');
+                document.getElementById('dtEdition').textContent = btn.getAttribute('data-edition');
+                document.getElementById('dtPages').textContent = btn.getAttribute('data-pages');
+                document.getElementById('dtCopies').textContent = btn.getAttribute('data-copies');
+                document.getElementById('dtStatus').textContent = btn.getAttribute('data-status');
+                document.getElementById('dtCreated').textContent = btn.getAttribute('data-created');
+                document.getElementById('dtUpdated').textContent = btn.getAttribute('data-updated');
+                document.getElementById('dtDescription').textContent = btn.getAttribute('data-description');
             });
         }
     </script>

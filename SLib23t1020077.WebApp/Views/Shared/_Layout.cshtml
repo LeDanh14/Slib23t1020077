@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="~/lib/adminlte/css/adminlte.css" />
     
 </head>
-@await RenderSectionAsync("Scripts", required: false)
+
 <body class="layout-fixed fixed-header fixed-footer sidebar-expand-lg sidebar-open bg-body-tertiary">
     <div class="app-wrapper">
 
@@ -53,7 +53,7 @@
     <script src="~/lib/popperjs/popper.min.js"></script>
     <script src="~/lib/bootstrap/bootstrap.bundle.min.js"></script>
     <script type="module" src="~/lib/adminlte/js/adminlte.js"></script>
-  
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 
 </html>

@@ -134,8 +134,8 @@ public class BookService
         ArgumentNullException.ThrowIfNull(template);
         ValidateBookId(template.BookId);
 
-        if (quantity <= 0 || quantity > 100)
-            throw new ValidationException("Số lượng bản sao nhập mỗi lần phải từ 1 đến 100 cuốn.");
+        if (quantity <= 0 || quantity > 1000)
+            throw new ValidationException("Số lượng bản sao nhập mỗi lần phải từ 1 đến 1000 cuốn.");
 
         var book = await _bookRepository.GetAsync(template.BookId);
         if (book == null)

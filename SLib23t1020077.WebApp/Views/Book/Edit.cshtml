@@ -55,26 +55,38 @@
             <div class="row">
                 <!-- Nhà xuất bản -->
                 <div class="col-md-4 mb-3">
+                    @{
+                        var selectedPublisher = publishers.FirstOrDefault(p => p.PublisherId == Model.PublisherId);
+                    }
                     <label asp-for="PublisherId" class="form-label">Nhà xuất bản</label>
-                    <select asp-for="PublisherId" class="form-select">
-                        <option value="">-- Chọn nhà xuất bản --</option>
-                        @foreach (var pub in publishers)
-                        {
-                            <option value="@pub.PublisherId">@pub.PublisherName</option>
-                        }
-                    </select>
+                    <div class="position-relative">
+                        <input type="hidden" asp-for="PublisherId" id="publisherIdInput" />
+                        <input type="text" id="publisherTextInput"
+                               value="@(selectedPublisher?.PublisherName ?? "")"
+                               class="form-control"
+                               placeholder="Gõ tên nhà xuất bản..." autocomplete="off" />
+                        <div id="publisherSuggestions"
+                             class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                             style="z-index: 1050; max-height: 200px; overflow-y: auto;"></div>
+                    </div>
                 </div>
 
                 <!-- Ngôn ngữ -->
                 <div class="col-md-4 mb-3">
+                    @{
+                        var selectedLanguage = languages.FirstOrDefault(l => l.LanguageId == Model.LanguageId);
+                    }
                     <label asp-for="LanguageId" class="form-label">Ngôn ngữ</label>
-                    <select asp-for="LanguageId" class="form-select">
-                        <option value="">-- Chọn ngôn ngữ --</option>
-                        @foreach (var lang in languages)
-                        {
-                            <option value="@lang.LanguageId">@lang.LanguageName</option>
-                        }
-                    </select>
+                    <div class="position-relative">
+                        <input type="hidden" asp-for="LanguageId" id="languageIdInput" />
+                        <input type="text" id="languageTextInput"
+                               value="@(selectedLanguage?.LanguageName ?? "")"
+                               class="form-control"
+                               placeholder="Gõ tên ngôn ngữ..." autocomplete="off" />
+                        <div id="languageSuggestions"
+                             class="list-group position-absolute w-100 shadow-sm bg-white d-none"
+                             style="z-index: 1050; max-height: 200px; overflow-y: auto;"></div>
+                    </div>
                 </div>
 
                 <!-- Năm xuất bản -->
@@ -103,15 +115,19 @@
 
             <!-- Chọn nhiều Thể loại -->
             <div class="mb-3">
-                <label class="form-label">
-                    Thể loại sách <span class="text-danger">*</span>
-                </label>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0">
+                        Thể loại sách <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" id="categorySearchInput" class="form-control form-control-sm"
+                           style="max-width: 260px;" placeholder="Tìm nhanh thể loại..." autocomplete="off" />
+                </div>
                 <div class="border rounded p-3 bg-light" style="max-height: 180px; overflow-y: auto;">
-                    <div class="row g-2">
+                    <div class="row g-2" id="categoryList">
                         @foreach (var cat in categories)
                         {
                             bool isChecked = Model.SelectedCategoryIds.Contains(cat.CategoryId);
-                            <div class="col-md-4 col-sm-6">
+                            <div class="col-md-4 col-sm-6 category-item">
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox"
                                            name="SelectedCategoryIds"
@@ -140,7 +156,7 @@
                     </button>
                 </div>
 
-                <div class="table-responsive">
+                <div class="table-responsive" style="overflow: visible;">
                     <table class="table table-bordered align-middle mb-0" id="authorsTable">
                         <thead class="table-light">
                             <tr>
@@ -153,27 +169,28 @@
                         <tbody>
                             @for (int i = 0; i < Model.Authors.Count; i++)
                             {
+                                var selectedAuthor = authors.FirstOrDefault(a => a.AuthorId == Model.Authors[i].AuthorId);
                                 <tr>
                                     <td>
-                                        <select name="Authors[@i].AuthorId" class="form-select">
-                                            <option value="0">-- Chọn tác giả --</option>
-                                            @foreach (var au in authors)
-                                            {
-                                                <option value="@au.AuthorId" selected="@(au.AuthorId == Model.Authors[i].AuthorId)">
-                                                    @au.AuthorName
-                                                </option>
-                                            }
-                                        </select>
+                                        <div class="position-relative">
+                                            <input type="hidden" name="Authors[@i].AuthorId" value="@Model.Authors[i].AuthorId" class="author-id" />
+                                            <input type="text"
+                                                   value="@(selectedAuthor?.AuthorName ?? "")"
+                                                   class="form-control author-input"
+                                                   placeholder="Gõ tên để chọn tác giả..." autocomplete="off" />
+                                            <div class="list-group author-suggestions position-absolute w-100 shadow-sm bg-white d-none"
+                                                 style="z-index: 1050; max-height: 200px; overflow-y: auto;"></div>
+                                        </div>
                                     </td>
                                     <td>
                                         <input type="number" name="Authors[@i].AuthorOrder"
                                                value="@(Model.Authors[i].AuthorOrder > 0 ? Model.Authors[i].AuthorOrder : i + 1)"
-                                               min="1" class="form-control text-center" />
+                                               min="1" class="form-control text-center author-order" />
                                     </td>
                                     <td>
                                         <input type="text" name="Authors[@i].Contribution"
                                                value="@Model.Authors[i].Contribution"
-                                               maxlength="100" class="form-control"
+                                               maxlength="100" class="form-control author-contribution"
                                                placeholder="Ví dụ: Tác giả chính, Dịch giả..." />
                                     </td>
                                     <td class="text-center">
@@ -210,46 +227,189 @@
     </form>
 </div>
 
-<!-- Template option tác giả ẩn để JS nhân bản dòng -->
-<select id="authorOptionsTemplate" class="d-none">
-    <option value="0">-- Chọn tác giả --</option>
+<!-- Danh sách dữ liệu để JS lọc gợi ý -->
+<datalist id="authorsDatalist">
     @foreach (var au in authors)
     {
-        <option value="@au.AuthorId">@au.AuthorName</option>
+        <option value="@au.AuthorName" data-id="@au.AuthorId"></option>
     }
-</select>
+</datalist>
+
+<datalist id="publishersDatalist">
+    @foreach (var pub in publishers)
+    {
+        <option value="@pub.PublisherName" data-id="@pub.PublisherId"></option>
+    }
+</datalist>
+
+<datalist id="languagesDatalist">
+    @foreach (var lang in languages)
+    {
+        <option value="@lang.LanguageName" data-id="@lang.LanguageId"></option>
+    }
+</datalist>
 
 @section Scripts {
     <script>
         (function () {
+            function normalizeText(str) {
+                return (str || '')
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/đ/g, 'd');
+            }
+
+            // 1. Lọc nhanh thể loại sách
+            const categorySearchInput = document.getElementById('categorySearchInput');
+            if (categorySearchInput) {
+                categorySearchInput.addEventListener('input', function () {
+                    const keyword = normalizeText(this.value.trim());
+                    document.querySelectorAll('#categoryList .category-item').forEach(item => {
+                        const labelText = normalizeText(item.querySelector('label').textContent);
+                        item.classList.toggle('d-none', keyword !== '' && !labelText.includes(keyword));
+                    });
+                });
+            }
+
+            // 2. Quản lý bảng tác giả (gợi ý nền trắng Bootstrap)
             const tableBody = document.querySelector('#authorsTable tbody');
             const addBtn = document.getElementById('addAuthorRowBtn');
-            const optionsHtml = document.getElementById('authorOptionsTemplate').innerHTML;
+            const allAuthors = Array.from(document.querySelectorAll('#authorsDatalist option')).map(opt => ({
+                id: parseInt(opt.getAttribute('data-id'), 10),
+                name: opt.value
+            }));
 
             function reindexRows() {
                 const rows = tableBody.querySelectorAll('tr');
                 rows.forEach((row, index) => {
-                    row.querySelector('select').name = `Authors[${index}].AuthorId`;
-                    const inputs = row.querySelectorAll('input');
-                    inputs[0].name = `Authors[${index}].AuthorOrder`;
-                    inputs[1].name = `Authors[${index}].Contribution`;
+                    row.querySelector('.author-id').name = `Authors[${index}].AuthorId`;
+                    row.querySelector('.author-order').name = `Authors[${index}].AuthorOrder`;
+                    row.querySelector('.author-contribution').name = `Authors[${index}].Contribution`;
                 });
             }
+
+            function renderSuggestions(inputEl) {
+                const box = inputEl.closest('.position-relative').querySelector('.author-suggestions');
+                const keyword = normalizeText(inputEl.value.trim());
+                const matches = keyword === ''
+                    ? allAuthors.slice(0, 20)
+                    : allAuthors.filter(a => normalizeText(a.name).includes(keyword)).slice(0, 20);
+
+                if (matches.length === 0) {
+                    box.innerHTML = '<div class="list-group-item text-muted small bg-white">Không tìm thấy tác giả</div>';
+                } else {
+                    box.innerHTML = matches.map(a =>
+                        `<button type="button" class="list-group-item list-group-item-action bg-white text-dark py-1 px-2 small author-suggestion-item" data-id="${a.id}" data-name="${a.name.replace(/"/g, '&quot;')}">${a.name}</button>`
+                    ).join('');
+                }
+                box.classList.remove('d-none');
+            }
+
+            tableBody.addEventListener('focusin', function (e) {
+                if (e.target.classList.contains('author-input')) {
+                    renderSuggestions(e.target);
+                }
+            });
+
+            tableBody.addEventListener('input', function (e) {
+                if (!e.target.classList.contains('author-input')) return;
+                const row = e.target.closest('tr');
+                const exact = allAuthors.find(a => normalizeText(a.name) === normalizeText(e.target.value.trim()));
+                row.querySelector('.author-id').value = exact ? exact.id : 0;
+                e.target.classList.toggle('is-invalid', e.target.value.trim() !== '' && !exact);
+                renderSuggestions(e.target);
+            });
+
+            tableBody.addEventListener('mousedown', function (e) {
+                const item = e.target.closest('.author-suggestion-item');
+                if (!item) return;
+                e.preventDefault();
+                const wrap = item.closest('.position-relative');
+                const input = wrap.querySelector('.author-input');
+                wrap.querySelector('.author-id').value = item.getAttribute('data-id');
+                input.value = item.getAttribute('data-name');
+                input.classList.remove('is-invalid');
+                wrap.querySelector('.author-suggestions').classList.add('d-none');
+            });
+
+            // 3. Gợi ý nền trắng cho Nhà xuất bản và Ngôn ngữ
+            function setupSingleSearch(textInputId, hiddenInputId, suggestionsBoxId, datalistId, emptyText) {
+                const textInput = document.getElementById(textInputId);
+                const hiddenInput = document.getElementById(hiddenInputId);
+                const box = document.getElementById(suggestionsBoxId);
+                if (!textInput || !hiddenInput || !box) return;
+
+                const items = Array.from(document.querySelectorAll(`#${datalistId} option`)).map(opt => ({
+                    id: opt.getAttribute('data-id'),
+                    name: opt.value
+                }));
+
+                function render() {
+                    const keyword = normalizeText(textInput.value.trim());
+                    const matches = keyword === ''
+                        ? items.slice(0, 20)
+                        : items.filter(x => normalizeText(x.name).includes(keyword)).slice(0, 20);
+
+                    if (matches.length === 0) {
+                        box.innerHTML = `<div class="list-group-item text-muted small bg-white">${emptyText}</div>`;
+                    } else {
+                        box.innerHTML = matches.map(x =>
+                            `<button type="button" class="list-group-item list-group-item-action bg-white text-dark py-1 px-2 small single-suggest-item" data-id="${x.id}" data-name="${x.name.replace(/"/g, '&quot;')}">${x.name}</button>`
+                        ).join('');
+                    }
+                    box.classList.remove('d-none');
+                }
+
+                textInput.addEventListener('focus', render);
+
+                textInput.addEventListener('input', function () {
+                    const val = textInput.value.trim();
+                    const exact = items.find(x => normalizeText(x.name) === normalizeText(val));
+                    hiddenInput.value = exact ? exact.id : '';
+                    textInput.classList.toggle('is-invalid', val !== '' && !exact);
+                    render();
+                });
+
+                box.addEventListener('mousedown', function (e) {
+                    const btn = e.target.closest('.single-suggest-item');
+                    if (!btn) return;
+                    e.preventDefault();
+                    hiddenInput.value = btn.getAttribute('data-id');
+                    textInput.value = btn.getAttribute('data-name');
+                    textInput.classList.remove('is-invalid');
+                    box.classList.add('d-none');
+                });
+            }
+
+            setupSingleSearch('publisherTextInput', 'publisherIdInput', 'publisherSuggestions', 'publishersDatalist', 'Không tìm thấy nhà xuất bản');
+            setupSingleSearch('languageTextInput', 'languageIdInput', 'languageSuggestions', 'languagesDatalist', 'Không tìm thấy ngôn ngữ');
+
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('.position-relative')) {
+                    document.querySelectorAll('.author-suggestions, #publisherSuggestions, #languageSuggestions')
+                        .forEach(b => b.classList.add('d-none'));
+                }
+            });
 
             addBtn.addEventListener('click', function () {
                 const nextIndex = tableBody.querySelectorAll('tr').length;
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>
-                        <select name="Authors[${nextIndex}].AuthorId" class="form-select">
-                            ${optionsHtml}
-                        </select>
+                        <div class="position-relative">
+                            <input type="hidden" name="Authors[${nextIndex}].AuthorId" value="0" class="author-id" />
+                            <input type="text" class="form-control author-input"
+                                   placeholder="Gõ tên để chọn tác giả..." autocomplete="off" />
+                            <div class="list-group author-suggestions position-absolute w-100 shadow-sm bg-white d-none"
+                                 style="z-index: 1050; max-height: 200px; overflow-y: auto;"></div>
+                        </div>
                     </td>
                     <td>
-                        <input type="number" name="Authors[${nextIndex}].AuthorOrder" value="${nextIndex + 1}" min="1" class="form-control text-center" />
+                        <input type="number" name="Authors[${nextIndex}].AuthorOrder" value="${nextIndex + 1}" min="1" class="form-control text-center author-order" />
                     </td>
                     <td>
-                        <input type="text" name="Authors[${nextIndex}].Contribution" maxlength="100" class="form-control" placeholder="Ví dụ: Tác giả chính, Dịch giả..." />
+                        <input type="text" name="Authors[${nextIndex}].Contribution" maxlength="100" class="form-control author-contribution" placeholder="Ví dụ: Tác giả chính, Dịch giả..." />
                     </td>
                     <td class="text-center">
                         <button type="button" class="btn btn-sm btn-outline-danger remove-author-btn" title="Xóa dòng">

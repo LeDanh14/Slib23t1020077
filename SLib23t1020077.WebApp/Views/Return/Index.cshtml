@@ -1,3 +1,508 @@
-﻿@{
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@model IEnumerable<LoanItemDTO>
+
+@{
     ViewBag.Title = "Quản lý trả sách";
+    int currentPage = ViewBag.Page ?? 1;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
+    string tab = ViewBag.Tab ?? "pending";
+    bool isHistory = tab == "history";
+    string searchValue = ViewBag.SearchValue ?? string.Empty;
+    string itemStatus = ViewBag.ItemStatus ?? string.Empty;
+    bool onlyOverdue = ViewBag.OnlyOverdue ?? false;
+    string fromDate = ViewBag.FromDate ?? string.Empty;
+    string toDate = ViewBag.ToDate ?? string.Empty;
+    int fromLoanId = ViewBag.FromLoanId ?? 0;
+    string currentUrl = Context.Request.Path + Context.Request.QueryString;
+
+    // Chỉ hiện cột Thao tác khi đang ở chế độ lọc/xử lý theo searchValue hoặc fromLoanId
+    bool showActionColumn = !isHistory && (fromLoanId > 0 || !string.IsNullOrWhiteSpace(searchValue));
+    int totalCols = isHistory ? 6 : (showActionColumn ? 7 : 6);
+
+    string FormatCondition(string? cond) => cond switch
+    {
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_NEW => "Mới",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_GOOD => "Tốt",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_FAIR => "Trung bình",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_DAMAGED => "Hư hỏng",
+        _ => "—"
+    };
 }
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (fromLoanId > 0 || (!isHistory && !string.IsNullOrWhiteSpace(searchValue)))
+{
+    <div class="alert alert-info py-2 mb-3 d-flex align-items-center flex-wrap gap-2">
+        <span><i class="bi bi-link-45deg me-1"></i>Đang tiếp nhận trả sách theo từ khóa / phiếu: <strong>@searchValue</strong></span>
+        <div class="ms-auto d-inline-flex gap-1">
+            @if (fromLoanId > 0)
+            {
+                <a href="/Loan/Details/@fromLoanId" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-arrow-left"></i> Chi tiết phiếu mượn
+                </a>
+            }
+            <a href="/Return" class="btn btn-sm btn-outline-secondary">
+                Tất cả sách chờ trả
+            </a>
+        </div>
+    </div>
+}
+
+<div class="card card-primary card-outline card-outline-tabs mb-4">
+    <!-- 2 Tab tách bạch: Sách đang chờ trả & Lịch sử trả / mất -->
+    <div class="card-header p-0 border-bottom-0">
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item">
+                <a class="nav-link @(!isHistory ? "active fw-semibold" : "")"
+                   href="@Url.Action("Index", new { tab = "pending", searchValue, fromLoanId })">
+                    <i class="bi bi-arrow-return-left me-1"></i>Sách đang chờ trả
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link @(isHistory ? "active fw-semibold" : "")"
+                   href="@Url.Action("Index", new { tab = "history", searchValue, fromLoanId })">
+                    <i class="bi bi-clock-history me-1"></i>Lịch sử trả &amp; báo mất
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Bộ lọc tìm kiếm theo từng Tab -->
+    <div class="card-header bg-white border-top">
+        <form action="/Return" method="get" id="returnFilterForm" class="row g-2 align-items-center">
+            <input type="hidden" name="tab" value="@tab" />
+            @if (fromLoanId > 0)
+            {
+                <input type="hidden" name="fromLoanId" value="@fromLoanId" />
+            }
+
+            @if (isHistory)
+            {
+                <div class="col-md-2">
+                    <select name="itemStatus" class="form-select" onchange="this.form.submit()">
+                        <option value="" selected="@(string.IsNullOrEmpty(itemStatus))">-- Tất cả lịch sử --</option>
+                        <option value="@DatabaseConstansts.LOANITEMS_ITEMSTATUS_RETURNED" selected="@(itemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_RETURNED)">Đã trả</option>
+                        <option value="@DatabaseConstansts.LOANITEMS_ITEMSTATUS_LOST" selected="@(itemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_LOST)">Đã báo mất</option>
+                    </select>
+                </div>
+            }
+
+            <!-- Khoảng ngày + gợi ý chọn nhanh -->
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-light text-muted small">Từ</span>
+                    <input type="date" id="returnFromDate" name="fromDate" value="@fromDate" class="form-control" title="Từ ngày" />
+                    <span class="input-group-text bg-light text-muted small">Đến</span>
+                    <input type="date" id="returnToDate" name="toDate" value="@toDate" class="form-control" title="Đến ngày" />
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Gợi ý nhanh khoảng ngày">
+                        <i class="bi bi-calendar-range"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" onclick="setReturnDatePreset('today')">Hôm nay</button></li>
+                        <li><button type="button" class="dropdown-item" onclick="setReturnDatePreset('7days')">7 ngày gần đây</button></li>
+                        <li><button type="button" class="dropdown-item" onclick="setReturnDatePreset('month')">Tháng này</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><button type="button" class="dropdown-item text-danger" onclick="setReturnDatePreset('clear')">Xóa khoảng ngày</button></li>
+                    </ul>
+                </div>
+            </div>
+
+            @if (!isHistory)
+            {
+                <div class="col-md-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="onlyOverdue" value="true" id="chkReturnOverdue"
+                               checked="@onlyOverdue" onchange="this.form.submit()" />
+                        <label class="form-check-label text-danger fw-medium" for="chkReturnOverdue">
+                            Chỉ sách quá hạn
+                        </label>
+                    </div>
+                </div>
+            }
+
+            <div class="@(isHistory ? "col-md-6" : "col-md-5")">
+                <div class="input-group">
+                    <input type="text" name="searchValue" value="@searchValue" class="form-control"
+                           placeholder="Quét mã vạch, mã phiếu, độc giả, tên sách..." autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search"></i> Tìm
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Form trả hàng loạt -->
+    <form method="post" action="/Return/ReturnBatch" id="batchReturnForm">
+        <input type="hidden" name="returnUrl" value="@currentUrl" />
+        <div class="card-body p-0">
+            <div class="px-3 py-2 d-flex align-items-center border-bottom flex-wrap gap-2">
+                <div class="text-muted small">
+                    Có <strong>@rowCount</strong> lượt sách — Trang <strong>@currentPage</strong> / <strong>@(pageCount == 0 ? 1 : pageCount)</strong>
+                    @if ((bool?)ViewBag.IsDefault30Days == true)
+                    {
+                        <span class="badge bg-light text-muted border ms-2 fw-normal">Mặc định: 30 ngày gần nhất</span>
+                    }
+                </div>
+
+                @if (!isHistory)
+                {
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <select name="returnCondition" class="form-select form-select-sm" style="width: auto;" title="Không nâng cấp tình trạng nếu sách ban đầu đã tệ hơn">
+                            <option value="KEEP" selected>Tình trạng: Giữ nguyên khi mượn</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_GOOD">Hạ xuống: Tốt</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_FAIR">Hạ xuống: Trung bình</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_DAMAGED">Hạ xuống: Hư hỏng</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"
+                                onclick="return confirm('Xác nhận trả tất cả các cuốn sách đã chọn?');">
+                            <i class="bi bi-check2-all"></i> Trả các cuốn đã chọn
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            @if (!isHistory)
+                            {
+                                <th class="text-center" style="width: 40px;">
+                                    <input type="checkbox" class="form-check-input" id="chkSelectAll" />
+                                </th>
+                            }
+                            <th class="text-nowrap">Mã vạch / Sách</th>
+                            <th class="text-nowrap">Phiếu mượn</th>
+                            <th>Độc giả</th>
+                            <th class="text-nowrap">@(isHistory ? "Hạn trả / Ngày trả" : "Hạn trả")</th>
+                            <th class="text-center text-nowrap">Trạng thái</th>
+                            @if (isHistory)
+                            {
+                                <th class="text-center text-nowrap">Ghi chú</th>
+                            }
+                            else if (showActionColumn)
+                            {
+                                <th class="text-center text-nowrap">Thao tác</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="@totalCols" class="text-center text-muted py-4">
+                                    @(isHistory ? "Chưa có lịch sử trả hoặc báo mất sách nào phù hợp." : "Không có cuốn sách nào đang chờ trả.")
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var item in Model)
+                            {
+                                bool canReturn = item.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE
+                                && item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_BORROWED;
+                                bool rowClickable = !isHistory && !showActionColumn;
+                                string rowHref = $"/Return?searchValue={Uri.EscapeDataString(item.LoanCode)}&fromLoanId={item.LoanId}";
+
+                                <tr class="@(item.IsOverdue ? "table-danger" : "")"
+                                    style="@(rowClickable ? "cursor: pointer;" : "")"
+                                    onclick="@(rowClickable ? $"window.location.href='{rowHref}'" : "")">
+                                    @if (!isHistory)
+                                    {
+                                        <td class="text-center" onclick="event.stopPropagation();">
+                                            @if (canReturn)
+                                            {
+                                                <input type="checkbox" class="form-check-input item-checkbox" name="loanItemIds" value="@item.LoanItemId" />
+                                            }
+                                        </td>
+                                    }
+                                    <td>
+                                        <div class="fw-semibold text-primary">@item.Barcode</div>
+                                        <div class="fw-medium">@item.BookTitle</div>
+                                        @if (!isHistory)
+                                        {
+                                            <small class="text-muted">Lúc mượn: @FormatCondition(item.CopyCondition)</small>
+                                        }
+                                    </td>
+                                    <td class="text-nowrap">
+                                        <a href="/Loan/Details/@item.LoanId" class="text-decoration-none fw-medium"
+                                           title="Xem chi tiết phiếu mượn gốc" onclick="event.stopPropagation();">@item.LoanCode</a>
+                                        <small class="text-muted d-block">Mượn: @item.BorrowedAt.ToString("dd/MM/yyyy")</small>
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium">@item.MemberFullName</div>
+                                        <small class="text-muted">@item.MemberCode</small>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        <div>Hạn: @item.DueAt.ToString("dd/MM/yyyy")</div>
+                                        @if (item.IsOverdue)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Quá hạn @item.OverdueDays ngày</span>
+                                        }
+                                        else if (item.ReturnedAt.HasValue)
+                                        {
+                                            <small class="text-muted">Trả: @item.ReturnedAt.Value.ToString("dd/MM/yyyy HH:mm")</small>
+                                            if (item.OverdueDays > 0)
+                                            {
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">Trễ @item.OverdueDays ngày</span>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        @if (item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_BORROWED)
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Đang mượn</span>
+                                        }
+                                        else if (item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_RETURNED)
+                                        {
+                                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Đã trả (@FormatCondition(item.ReturnCondition))</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Đã mất</span>
+                                        }
+                                    </td>
+
+                                    @if (isHistory)
+                                    {
+                                        <td class="text-center">
+                                            <small class="text-muted text-wrap">@(item.Notes ?? "—")</small>
+                                        </td>
+                                    }
+                                    else if (showActionColumn)
+                                    {
+                                        <td class="text-center text-nowrap">
+                                            @if (canReturn)
+                                            {
+                                                <div class="d-inline-flex gap-1">
+                                                    <button type="button" class="btn btn-sm btn-outline-success" title="Trả sách"
+                                                            data-bs-toggle="modal" data-bs-target="#returnSingleModal"
+                                                            data-item-id="@item.LoanItemId"
+                                                            data-barcode="@item.Barcode"
+                                                            data-title="@item.BookTitle"
+                                                            data-condition="@item.CopyCondition">
+                                                        <i class="bi bi-arrow-return-left"></i>
+                                                    </button>
+
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" title="Báo mất sách"
+                                                            data-bs-toggle="modal" data-bs-target="#markLostModal"
+                                                            data-item-id="@item.LoanItemId"
+                                                            data-barcode="@item.Barcode"
+                                                            data-title="@item.BookTitle">
+                                                        <i class="bi bi-exclamation-octagon"></i>
+                                                    </button>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <small class="text-muted">@(item.Notes ?? "—")</small>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </form>
+
+    <!-- Thanh phân trang -->
+    @if (pageCount > 1)
+    {
+        <div class="card-footer">
+            <nav aria-label="Phân trang trả sách">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage - 1, tab, searchValue, itemStatus, onlyOverdue, fromDate, toDate, fromLoanId })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @for (int p = 1; p <= pageCount; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = p, tab, searchValue, itemStatus, onlyOverdue, fromDate, toDate, fromLoanId })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage + 1, tab, searchValue, itemStatus, onlyOverdue, fromDate, toDate, fromLoanId })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Modal xác nhận trả 1 cuốn sách -->
+<div class="modal fade" id="returnSingleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/Return/ReturnSingle">
+                <input type="hidden" name="loanItemId" id="retItemId" />
+                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Xác nhận trả sách</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="retBookInfo" class="fw-semibold mb-1"></p>
+                    <p class="small text-muted mb-3">
+                        Tình trạng lúc mượn: <strong id="retOriginalConditionText" class="text-dark"></strong>
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label">Tình trạng sách khi trả</label>
+                        <select name="returnCondition" id="retCondition" class="form-select">
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_NEW" data-rank="0">Mới</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_GOOD" data-rank="1">Tốt</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_FAIR" data-rank="2">Trung bình</option>
+                            <option value="@DatabaseConstansts.LOANITEMS_RETURNCONDITION_DAMAGED" data-rank="3">Hư hỏng</option>
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label">Ghi chú (tùy chọn)</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Ví dụ: Sách còn nguyên vẹn / rách bìa..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-success">Xác nhận trả</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal báo mất sách -->
+<div class="modal fade" id="markLostModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/Return/MarkLost">
+                <input type="hidden" name="loanItemId" id="lostItemId" />
+                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger">Xác nhận báo mất sách</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="lostBookInfo" class="fw-semibold"></p>
+                    <div class="mb-0">
+                        <label class="form-label">Ghi chú xử lý / đền bù <span class="text-danger">*</span></label>
+                        <textarea name="notes" class="form-control" rows="3" required
+                                  placeholder="Nhập lý do mất sách và phương án xử lý/đền bù..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-danger">Xác nhận báo mất</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    const conditionRankMap = { New: 0, Good: 1, Fair: 2, Damaged: 3 };
+    const conditionLabelVi = { New: 'Mới', Good: 'Tốt', Fair: 'Trung bình', Damaged: 'Hư hỏng' };
+
+    function formatReturnDateLocal(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function setReturnDatePreset(type) {
+        const fromInput = document.getElementById('returnFromDate');
+        const toInput = document.getElementById('returnToDate');
+        const today = new Date();
+
+        if (type === 'clear') {
+            fromInput.value = '';
+            toInput.value = '';
+        } else if (type === 'today') {
+            const s = formatReturnDateLocal(today);
+            fromInput.value = s;
+            toInput.value = s;
+        } else if (type === '7days') {
+            const from = new Date(today);
+            from.setDate(today.getDate() - 6);
+            fromInput.value = formatReturnDateLocal(from);
+            toInput.value = formatReturnDateLocal(today);
+        } else if (type === 'month') {
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            fromInput.value = formatReturnDateLocal(firstDay);
+            toInput.value = formatReturnDateLocal(today);
+        }
+
+        document.getElementById('returnFilterForm').submit();
+    }
+
+    const chkAll = document.getElementById('chkSelectAll');
+    if (chkAll) {
+        chkAll.addEventListener('change', function () {
+            document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = chkAll.checked);
+        });
+    }
+
+    const retModal = document.getElementById('returnSingleModal');
+    if (retModal) {
+        retModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            const origCond = btn.getAttribute('data-condition') || 'Good';
+            const origRank = conditionRankMap[origCond] ?? 1;
+
+            document.getElementById('retItemId').value = btn.getAttribute('data-item-id');
+            document.getElementById('retBookInfo').textContent =
+                btn.getAttribute('data-barcode') + ' — ' + btn.getAttribute('data-title');
+            document.getElementById('retOriginalConditionText').textContent = conditionLabelVi[origCond] || origCond;
+
+            const selectEl = document.getElementById('retCondition');
+            Array.from(selectEl.options).forEach(opt => {
+                const rank = parseInt(opt.getAttribute('data-rank'), 10);
+                const isBetterThanOriginal = rank < origRank;
+                opt.disabled = isBetterThanOriginal;
+                opt.hidden = isBetterThanOriginal;
+            });
+
+            selectEl.value = origCond;
+        });
+    }
+
+    const lostModal = document.getElementById('markLostModal');
+    if (lostModal) {
+        lostModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById('lostItemId').value = btn.getAttribute('data-item-id');
+            document.getElementById('lostBookInfo').textContent =
+                btn.getAttribute('data-barcode') + ' — ' + btn.getAttribute('data-title');
+        });
+    }
+</script>

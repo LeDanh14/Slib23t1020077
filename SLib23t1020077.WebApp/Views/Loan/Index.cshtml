@@ -1,3 +1,256 @@
-﻿@{
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@model IEnumerable<LoanDTO>
+
+@{
     ViewBag.Title = "Quản lý mượn sách";
+    int currentPage = ViewBag.Page ?? 1;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
+    string searchValue = ViewBag.SearchValue ?? string.Empty;
+    string loanStatus = ViewBag.LoanStatus ?? string.Empty;
+    bool onlyOverdue = ViewBag.OnlyOverdue ?? false;
+    string fromDate = ViewBag.FromDate ?? string.Empty;
+    string toDate = ViewBag.ToDate ?? string.Empty;
 }
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+    <!-- Bộ lọc tìm kiếm + gợi ý khoảng ngày + nút lập phiếu mới -->
+    <div class="card-header">
+        <form action="/Loan" method="get" id="loanFilterForm" class="row g-2 align-items-center">
+            <div class="col-md-2">
+                <select name="loanStatus" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Trạng thái phiếu --</option>
+                    <option value="@DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE" selected="@(loanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE)">Đang mượn</option>
+                    <option value="@DatabaseConstansts.LOANS_LOANSTATUS_COMPLETED" selected="@(loanStatus == DatabaseConstansts.LOANS_LOANSTATUS_COMPLETED)">Đã hoàn tất</option>
+                    <option value="@DatabaseConstansts.LOANS_LOANSTATUS_CANCELLED" selected="@(loanStatus == DatabaseConstansts.LOANS_LOANSTATUS_CANCELLED)">Đã hủy</option>
+                </select>
+            </div>
+
+            <!-- Khoảng ngày mượn + gợi ý chọn nhanh -->
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-light text-muted small">Từ</span>
+                    <input type="date" id="fromDateInput" name="fromDate" value="@fromDate" class="form-control" title="Từ ngày mượn" />
+                    <span class="input-group-text bg-light text-muted small">Đến</span>
+                    <input type="date" id="toDateInput" name="toDate" value="@toDate" class="form-control" title="Đến ngày mượn" />
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Gợi ý nhanh khoảng ngày">
+                        <i class="bi bi-calendar-range"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" onclick="setDatePreset('today')">Hôm nay</button></li>
+                        <li><button type="button" class="dropdown-item" onclick="setDatePreset('7days')">7 ngày gần đây</button></li>
+                        <li><button type="button" class="dropdown-item" onclick="setDatePreset('month')">Tháng này</button></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><button type="button" class="dropdown-item text-danger" onclick="setDatePreset('clear')">Xóa khoảng ngày</button></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-md-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="onlyOverdue" value="true" id="chkOverdue"
+                           checked="@onlyOverdue" onchange="this.form.submit()" />
+                    <label class="form-check-label text-danger fw-medium" for="chkOverdue">
+                        Chỉ phiếu quá hạn
+                    </label>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="input-group">
+                    <input type="text" name="searchValue" value="@searchValue" class="form-control"
+                           placeholder="Mã phiếu, độc giả, mã vạch..." autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-md-1 text-md-end">
+                <a href="/Loan/Create" class="btn btn-success w-100 text-nowrap" title="Lập phiếu mượn mới">
+                    <i class="bi bi-plus-lg"></i> Mượn
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Bảng danh sách phiếu mượn -->
+    <div class="card-body p-0">
+        <div class="px-3 py-2 d-flex justify-content-between align-items-center text-muted small border-bottom">
+            <div>
+                Có <strong>@rowCount</strong> phiếu mượn — Trang <strong>@currentPage</strong> / <strong>@(pageCount == 0 ? 1 : pageCount)</strong>
+                @if ((bool?)ViewBag.IsDefault30Days == true)
+                {
+                    <span class="badge bg-light text-muted border ms-2 fw-normal">Mặc định: 30 ngày gần nhất</span>
+                }
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-nowrap">Mã phiếu</th>
+                        <th>Độc giả</th>
+                        <th class="text-nowrap">Ngày mượn</th>
+                        <th>Nhân viên lập</th>
+                        <th class="text-center text-nowrap">Tổng mượn</th>
+                        <th class="text-center text-nowrap">Đang giữ</th>
+                        <th class="text-center text-nowrap">Quá hạn</th>
+                        <th class="text-center text-nowrap">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">
+                                Không tìm thấy phiếu mượn nào phù hợp.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr class="loan-row" style="cursor: pointer;" onclick="window.location.href='/Loan/Details/@item.LoanId'">
+                                <td class="fw-semibold text-nowrap text-primary">
+                                    @item.LoanCode
+                                </td>
+                                <td>
+                                    <div class="fw-medium">@item.MemberFullName</div>
+                                    <small class="text-muted">@item.MemberCode — @item.MemberTypeName</small>
+                                </td>
+                                <td class="text-nowrap">@item.BorrowedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.EmployeeName) ? "—" : item.EmployeeName)</td>
+                                <td class="text-center text-nowrap">
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">@item.TotalItems cuốn</span>
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.BorrowedItems > 0 && item.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">@item.BorrowedItems cuốn</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.OverdueItems > 0)
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">@item.OverdueItems cuốn</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE)
+                                    {
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Đang mượn</span>
+                                    }
+                                    else if (item.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_COMPLETED)
+                                    {
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Đã hoàn tất</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Đã hủy</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Thanh phân trang -->
+    @if (pageCount > 1)
+    {
+        <div class="card-footer">
+            <nav aria-label="Phân trang phiếu mượn">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage - 1, searchValue, loanStatus, onlyOverdue, fromDate, toDate })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @for (int p = 1; p <= pageCount; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Index", new { page = p, searchValue, loanStatus, onlyOverdue, fromDate, toDate })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Index", new { page = currentPage + 1, searchValue, loanStatus, onlyOverdue, fromDate, toDate })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<script>
+    function formatDateLocal(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function setDatePreset(type) {
+        const fromInput = document.getElementById('fromDateInput');
+        const toInput = document.getElementById('toDateInput');
+        const today = new Date();
+
+        if (type === 'clear') {
+            fromInput.value = '';
+            toInput.value = '';
+        } else if (type === 'today') {
+            const s = formatDateLocal(today);
+            fromInput.value = s;
+            toInput.value = s;
+        } else if (type === '7days') {
+            const from = new Date(today);
+            from.setDate(today.getDate() - 6);
+            fromInput.value = formatDateLocal(from);
+            toInput.value = formatDateLocal(today);
+        } else if (type === 'month') {
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            fromInput.value = formatDateLocal(firstDay);
+            toInput.value = formatDateLocal(today);
+        }
+
+        document.getElementById('loanFilterForm').submit();
+    }
+</script>

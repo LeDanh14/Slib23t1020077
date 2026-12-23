@@ -7,44 +7,49 @@
     var book = ViewBag.Book as BookDTO ?? new BookDTO();
     var locations = ViewBag.Locations as IEnumerable<Location> ?? Enumerable.Empty<Location>();
     ViewBag.Title = "Quản lý bản sao sách";
+    int currentPage = ViewBag.Page ?? 1;
+    int rowCount = ViewBag.RowCount ?? 0;
+    int pageCount = ViewBag.PageCount ?? 0;
 }
 
-@if (TempData["SuccessMessage"] != null)
+@if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
-        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
 
-@if (TempData["ErrorMessage"] != null)
+@if (TempData["Error"] != null)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
 
 <!-- Thông tin tóm tắt đầu sách -->
 <div class="card card-info card-outline mb-3">
-    <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div>
-            <h5 class="mb-1">@book.Title</h5>
-            <div class="text-muted small">
-                <span><strong>ISBN:</strong> @(book.ISBN ?? "—")</span>
-                <span class="mx-2">|</span>
-                <span><strong>Tác giả:</strong> @book.AuthorNames</span>
-                <span class="mx-2">|</span>
-                <span><strong>Tồn kho:</strong> @book.AvailableCopies / @book.TotalCopies cuốn sẵn sàng</span>
+    <div class="card-body py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="mb-1">@book.Title</h5>
+                <div class="text-muted small">
+                    <span><strong>ISBN:</strong> @(book.ISBN ?? "—")</span>
+                    <span class="mx-2">|</span>
+                    <span><strong>Tác giả:</strong> @book.AuthorNames</span>
+                    <span class="mx-2">|</span>
+                    <span><strong>Tồn kho:</strong> @book.AvailableCopies / @book.TotalCopies cuốn sẵn sàng</span>
+                </div>
             </div>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="/Book/Edit/@book.BookId" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-pencil-square"></i> Sửa đầu sách
-            </a>
-            <a href="/Book/Index" class="btn btn-sm btn-secondary">
-                <i class="bi bi-arrow-left"></i> Danh sách sách
-            </a>
+            <div class="d-flex gap-2 ms-auto">
+                <a href="/Book/Edit/@book.BookId" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-pencil-square"></i> Sửa đầu sách
+                </a>
+                <a href="/Book/Index" class="btn btn-sm btn-secondary">
+                    <i class="bi bi-arrow-left"></i> Danh sách sách
+                </a>
+            </div>
         </div>
     </div>
 </div>
@@ -52,8 +57,8 @@
 <!-- Form nhập thêm bản sao vào kho -->
 <div class="card card-success card-outline mb-4">
     <div class="card-header">
-        <h3 class="card-title">
-            <i class="bi bi-plus-circle text-success me-1"></i> Nhập thêm bản sao sách vào kho
+        <h3 class="card-title fw-bold">
+            <i class="text-success me-1"></i> Thêm bản sao
         </h3>
     </div>
     <form action="/Book/AddCopies" method="post">
@@ -62,7 +67,7 @@
             <div class="row g-3">
                 <div class="col-md-2">
                     <label class="form-label">Số lượng nhập <span class="text-danger">*</span></label>
-                    <input type="number" name="quantity" value="1" min="1" max="100" class="form-control" required />
+                    <input type="number" name="quantity" value="1" min="1" max="1000" class="form-control" required />
                 </div>
 
                 <div class="col-md-3">
@@ -102,7 +107,7 @@
 
                 <div class="col-md-2 text-end">
                     <button type="submit" class="btn btn-success w-100">
-                        <i class="bi bi-plus-lg"></i> Nhập kho
+                        <i class="bi bi-plus-lg"></i> Thêm
                     </button>
                 </div>
             </div>
@@ -112,14 +117,45 @@
 
 <!-- Danh sách các bản sao hiện có -->
 <div class="card card-primary card-outline mb-4">
-    <div class="card-header">
-        <h3 class="card-title">Danh sách bản sao trong kho (@Model.Count() cuốn)</h3>
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title fw-bold mb-0">Danh sách bản sao trong kho (@rowCount cuốn)</h3>
+
+        <form id="bulkMoveForm" action="/Book/BulkMoveCopies" method="post" class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+            <input type="hidden" name="bookId" value="@book.BookId" />
+            <input type="hidden" name="selectAll" id="bulkSelectAllInput" value="false" />
+            <div id="bulkCopyIdsContainer"></div>
+
+            <span id="selectedCountBadge" class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
+                Đã chọn: 0
+            </span>
+
+            <select name="locationId" class="form-select form-select-sm" style="width: auto; min-width: 200px;">
+                <option value="">-- Chuyển về: Chưa xếp kệ --</option>
+                @foreach (var loc in locations)
+                {
+                    <option value="@loc.LocationId">@loc.LocationCode - @loc.LocationName</option>
+                }
+            </select>
+
+            <button type="submit" id="bulkMoveBtn" class="btn btn-sm btn-outline-primary text-nowrap" disabled>
+                <i class="bi bi-arrow-left-right"></i> Chuyển vị trí
+            </button>
+
+            <button type="submit" id="bulkDeleteBtn" formaction="/Book/BulkDeleteCopies"
+                    class="btn btn-sm btn-outline-danger text-nowrap" disabled
+                    onclick="return confirm('Xác nhận xóa các bản sao đã chọn khỏi kho?');">
+                <i class="bi bi-trash3"></i> Xóa đã chọn
+            </button>
+        </form>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-bordered table-striped table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
+                        <th class="text-center" style="width: 40px;">
+                            <input type="checkbox" class="form-check-input" id="selectAllCopies" title="Chọn tất cả" />
+                        </th>
                         <th class="text-nowrap">Mã vạch</th>
                         <th class="text-nowrap">Vị trí lưu trữ</th>
                         <th class="text-center text-nowrap">Ngày nhập</th>
@@ -134,7 +170,7 @@
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-4">
+                            <td colspan="9" class="text-center text-muted py-4">
                                 Đầu sách này chưa có bản sao vật lý nào trong kho.
                             </td>
                         </tr>
@@ -145,6 +181,12 @@
                         {
                             bool isOnLoan = cp.CopyStatus == DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN;
                             <tr>
+                                <td class="text-center">
+                                    @if (!isOnLoan)
+                                    {
+                                        <input type="checkbox" class="form-check-input copy-checkbox" value="@cp.BookCopyId" />
+                                    }
+                                </td>
                                 <td class="fw-semibold text-nowrap">@cp.Barcode</td>
                                 <td class="text-nowrap">
                                     @(string.IsNullOrWhiteSpace(cp.LocationName) ? "Chưa xếp kệ" : $"{cp.LocationCode} - {cp.LocationName}")
@@ -155,16 +197,16 @@
                                     @switch (cp.CopyCondition)
                                     {
                                         case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_NEW:
-                                            <span class="badge text-bg-primary">Mới</span>
+                                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">Mới</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_GOOD:
-                                            <span class="badge text-bg-success">Tốt</span>
+                                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Tốt</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_FAIR:
-                                            <span class="badge text-bg-warning">Trung bình</span>
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Trung bình</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYCONDITION_DAMAGED:
-                                            <span class="badge text-bg-danger">Hư hỏng</span>
+                                            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Hư hỏng</span>
                                             break;
                                     }
                                 </td>
@@ -172,19 +214,19 @@
                                     @switch (cp.CopyStatus)
                                     {
                                         case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_AVAILABLE:
-                                            <span class="badge text-bg-success">Sẵn sàng</span>
+                                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Sẵn sàng</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_ONLOAN:
-                                            <span class="badge text-bg-info text-white">Đang mượn</span>
+                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Đang mượn</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_RESERVED:
-                                            <span class="badge text-bg-primary">Đã đặt trước</span>
+                                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">Đã đặt trước</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_LOST:
-                                            <span class="badge text-bg-danger">Bị mất</span>
+                                            <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Bị mất</span>
                                             break;
                                         case DatabaseConstansts.BOOKCOPIES_COPYSTATUS_WITHDRAWN:
-                                            <span class="badge text-bg-secondary">Rút khỏi kho</span>
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Rút khỏi kho</span>
                                             break;
                                     }
                                 </td>
@@ -193,7 +235,7 @@
                                     @if (!isOnLoan)
                                     {
                                         <div class="d-inline-flex gap-1">
-                                            <button type="button" class="btn btn-sm btn-primary" title="Cập nhật bản sao"
+                                            <button type="button" class="btn btn-sm btn-outline-primary" title="Cập nhật bản sao"
                                                     data-bs-toggle="modal" data-bs-target="#editCopyModal"
                                                     data-copy-id="@cp.BookCopyId"
                                                     data-barcode="@cp.Barcode"
@@ -203,14 +245,14 @@
                                                     data-condition="@cp.CopyCondition"
                                                     data-status="@cp.CopyStatus"
                                                     data-notes="@(cp.Notes ?? "")">
-                                                <i class="bi bi-pencil-square"></i>
+                                                <i class="bi bi-pencil"></i>
                                             </button>
 
                                             <form action="/Book/DeleteCopy/@cp.BookCopyId" method="post" class="d-inline"
                                                   onsubmit="return confirm('Xác nhận xóa bản sao @cp.Barcode khỏi kho?');">
                                                 <input type="hidden" name="bookId" value="@book.BookId" />
-                                                <button type="submit" class="btn btn-sm btn-danger" title="Xóa bản sao">
-                                                    <i class="bi bi-trash"></i>
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa bản sao">
+                                                    <i class="bi bi-trash3"></i>
                                                 </button>
                                             </form>
                                         </div>
@@ -227,6 +269,75 @@
             </table>
         </div>
     </div>
+
+    @if (pageCount > 1)
+    {
+        int startPage = Math.Max(1, currentPage - 2);
+        int endPage = Math.Min(pageCount, currentPage + 2);
+        if (endPage - startPage < 4)
+        {
+            if (startPage == 1) endPage = Math.Min(pageCount, startPage + 4);
+            else if (endPage == pageCount) startPage = Math.Max(1, endPage - 4);
+        }
+
+        <div class="card-footer">
+            <nav aria-label="Phân trang bản sao">
+                <ul class="pagination justify-content-center flex-wrap mb-0">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Copies", new { id = book.BookId, page = currentPage - 1 })">
+                            Trước
+                        </a>
+                    </li>
+
+                    @if (startPage > 1)
+                    {
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="@Url.Action("Copies", new { id = book.BookId, page = 1 })">
+                                1
+                            </a>
+                        </li>
+                        if (startPage > 2)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                    }
+
+                    @for (int p = startPage; p <= endPage; p++)
+                    {
+                        <li class="page-item @(p == currentPage ? "active" : "")">
+                            <a class="page-link"
+                               href="@Url.Action("Copies", new { id = book.BookId, page = p })">
+                                @p
+                            </a>
+                        </li>
+                    }
+
+                    @if (endPage < pageCount)
+                    {
+                        if (endPage < pageCount - 1)
+                        {
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        }
+                        <li class="page-item">
+                            <a class="page-link"
+                               href="@Url.Action("Copies", new { id = book.BookId, page = pageCount })">
+                                @pageCount
+                            </a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= pageCount ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Url.Action("Copies", new { id = book.BookId, page = currentPage + 1 })">
+                            Sau
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
 </div>
 
 <!-- Modal cập nhật thông tin bản sao -->
@@ -321,6 +432,65 @@
                 document.getElementById('editCopyCondition').value = btn.getAttribute('data-condition');
                 document.getElementById('editCopyStatus').value = btn.getAttribute('data-status');
                 document.getElementById('editCopyNotes').value = btn.getAttribute('data-notes');
+            });
+        }
+
+        const selectAllCheckbox = document.getElementById('selectAllCopies');
+        const copyCheckboxes = Array.from(document.querySelectorAll('.copy-checkbox'));
+        const selectedCountBadge = document.getElementById('selectedCountBadge');
+        const bulkMoveBtn = document.getElementById('bulkMoveBtn');
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        const bulkMoveForm = document.getElementById('bulkMoveForm');
+        const bulkCopyIdsContainer = document.getElementById('bulkCopyIdsContainer');
+        const bulkSelectAllInput = document.getElementById('bulkSelectAllInput');
+        let isSelectAllPages = false;
+
+        function updateBulkUI() {
+            const checkedCount = copyCheckboxes.filter(cb => cb.checked).length;
+
+            if (isSelectAllPages) {
+                if (selectedCountBadge) selectedCountBadge.textContent = 'Đã chọn: Tất cả các trang';
+                if (bulkMoveBtn) bulkMoveBtn.disabled = false;
+                if (bulkDeleteBtn) bulkDeleteBtn.disabled = false;
+                if (bulkSelectAllInput) bulkSelectAllInput.value = 'true';
+            } else {
+                if (selectedCountBadge) selectedCountBadge.textContent = 'Đã chọn: ' + checkedCount;
+                if (bulkMoveBtn) bulkMoveBtn.disabled = checkedCount === 0;
+                if (bulkDeleteBtn) bulkDeleteBtn.disabled = checkedCount === 0;
+                if (bulkSelectAllInput) bulkSelectAllInput.value = 'false';
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = copyCheckboxes.length > 0 && checkedCount === copyCheckboxes.length;
+                    selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < copyCheckboxes.length;
+                }
+            }
+        }
+
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function () {
+                isSelectAllPages = this.checked;
+                copyCheckboxes.forEach(cb => cb.checked = this.checked);
+                selectAllCheckbox.indeterminate = false;
+                updateBulkUI();
+            });
+        }
+
+        copyCheckboxes.forEach(cb => cb.addEventListener('change', function () {
+            isSelectAllPages = false;
+            updateBulkUI();
+        }));
+
+        if (bulkMoveForm) {
+            bulkMoveForm.addEventListener('submit', function () {
+                bulkCopyIdsContainer.innerHTML = '';
+                if (!isSelectAllPages) {
+                    copyCheckboxes.filter(cb => cb.checked).forEach(cb => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'copyIds';
+                        input.value = cb.value;
+                        bulkCopyIdsContainer.appendChild(input);
+                    });
+                }
             });
         }
     </script>

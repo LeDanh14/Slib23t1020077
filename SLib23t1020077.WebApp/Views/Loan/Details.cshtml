@@ -1,0 +1,293 @@
+﻿@using SLib23t1020077.Models.Constants
+@using SLib23t1020077.Models.DTOS
+@model LoanDTO
+
+@{
+    ViewBag.Title = $"Chi tiết phiếu mượn {Model.LoanCode}";
+    bool canCancel = Model.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE
+                     && Model.ReturnedItems == 0
+                     && Model.LostItems == 0;
+
+    string FormatCondition(string? cond) => cond switch
+    {
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_NEW => "Mới",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_GOOD => "Tốt",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_FAIR => "Trung bình",
+        DatabaseConstansts.LOANITEMS_RETURNCONDITION_DAMAGED => "Hư hỏng",
+        _ => "—"
+    };
+
+    int GetUsedRenewals(LoanItemDTO item)
+    {
+        if (Model.LoanPeriodDays <= 0) return 0;
+        int totalDays = (item.DueAt.Date - Model.BorrowedAt.Date).Days;
+        return totalDays > Model.LoanPeriodDays
+            ? (int)Math.Ceiling((double)(totalDays - Model.LoanPeriodDays) / Model.LoanPeriodDays)
+            : 0;
+    }
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="card card-primary card-outline mb-4">
+    <div class="card-header d-flex align-items-center flex-wrap gap-2">
+        <h5 class="card-title mb-0">Thông tin phiếu mượn: <strong>@Model.LoanCode</strong></h5>
+        <div class="ms-auto d-inline-flex gap-1">
+            <a href="/Loan" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Danh sách phiếu mượn
+            </a>
+
+            @if (Model.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE)
+            {
+                <a href="/Return?searchValue=@Model.LoanCode&fromLoanId=@Model.LoanId" class="btn btn-sm btn-outline-success">
+                    <i class="bi bi-arrow-return-left"></i> Tiếp nhận trả sách
+                </a>
+            }
+
+            @if (canCancel)
+            {
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                        data-bs-toggle="modal" data-bs-target="#cancelLoanModal">
+                    <i class="bi bi-x-circle"></i> Hủy phiếu mượn
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="card-body">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <small class="text-muted d-block">Độc giả</small>
+                <div class="fw-semibold">@Model.MemberFullName</div>
+                <small>@Model.MemberCode — @Model.MemberTypeName</small>
+                <small class="text-muted d-block">
+                    Chính sách gia hạn:
+                    @(Model.MaxRenewals > 0 ? $"Tối đa {Model.MaxRenewals} lần (+{Model.LoanPeriodDays} ngày/lần)" : "Không hỗ trợ gia hạn")
+                </small>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Ngày lập phiếu</small>
+                <div class="fw-semibold">@Model.BorrowedAt.ToString("dd/MM/yyyy HH:mm")</div>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted d-block">Nhân viên lập</small>
+                <div class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.EmployeeName) ? "—" : Model.EmployeeName)</div>
+            </div>
+            <div class="col-md-2">
+                <small class="text-muted d-block">Trạng thái</small>
+                @if (Model.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE)
+                {
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Đang mượn</span>
+                }
+                else if (Model.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_COMPLETED)
+                {
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Đã hoàn tất</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Đã hủy</span>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Notes))
+            {
+                <div class="col-12">
+                    <small class="text-muted d-block">Ghi chú</small>
+                    <div>@Model.Notes</div>
+                </div>
+            }
+        </div>
+
+        <h6 class="fw-semibold mb-2">Danh sách sách trong phiếu (@Model.Items.Count cuốn)</h6>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã vạch</th>
+                        <th>Nhan đề sách</th>
+                        <th class="text-nowrap">Hạn trả</th>
+                        <th class="text-nowrap">Ngày trả / báo mất</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th class="text-center">Tình trạng trả</th>
+                        <th>Ghi chú</th>
+                        <th class="text-center text-nowrap">Gia hạn</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-3">
+                                Không có bản sao sách nào trong phiếu này.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            int usedRenewals = GetUsedRenewals(item);
+                            bool canRenew = Model.LoanStatus == DatabaseConstansts.LOANS_LOANSTATUS_ACTIVE
+                            && item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_BORROWED
+                            && !item.IsOverdue
+                            && Model.MaxRenewals > 0
+                            && usedRenewals < Model.MaxRenewals;
+                            DateTime nextDue = item.DueAt.AddDays(Model.LoanPeriodDays);
+
+                            <tr class="@(item.IsOverdue ? "table-danger" : "")">
+                                <td class="fw-semibold text-nowrap">@item.Barcode</td>
+                                <td>
+                                    <div class="fw-medium">@item.BookTitle</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.ISBN))
+                                    {
+                                        <small class="text-muted">ISBN: @item.ISBN</small>
+                                    }
+                                </td>
+                                <td class="text-nowrap">
+                                    @item.DueAt.ToString("dd/MM/yyyy")
+                                    @if (item.IsOverdue)
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1">Trễ @item.OverdueDays ngày</span>
+                                    }
+                                </td>
+                                <td class="text-nowrap">@(item.ReturnedAt.HasValue? item.ReturnedAt.Value.ToString("dd/MM/yyyy HH:mm") : "—")</td>
+                                <td class="text-center text-nowrap">
+                                    @if (item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_BORROWED)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Đang mượn</span>
+                                    }
+                                    else if (item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_RETURNED)
+                                    {
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Đã trả</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Đã mất</span>
+                                    }
+                                </td>
+                                <td class="text-center">@FormatCondition(item.ReturnCondition)</td>
+                                <td>@(item.Notes ?? "—")</td>
+                                <td class="text-center text-nowrap">
+                                    @if (canRenew)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                title="Gia hạn thêm @Model.LoanPeriodDays ngày"
+                                                data-bs-toggle="modal" data-bs-target="#renewItemModal"
+                                                data-item-id="@item.LoanItemId"
+                                                data-barcode="@item.Barcode"
+                                                data-title="@item.BookTitle"
+                                                data-old-due="@item.DueAt.ToString("dd/MM/yyyy")"
+                                                data-new-due="@nextDue.ToString("dd/MM/yyyy")"
+                                                data-used="@usedRenewals"
+                                                data-max="@Model.MaxRenewals">
+                                            <i class="bi bi-calendar-plus"></i> Gia hạn (@usedRenewals/@Model.MaxRenewals)
+                                        </button>
+                                    }
+                                    else if (item.ItemStatus == DatabaseConstansts.LOANITEMS_ITEMSTATUS_BORROWED && Model.MaxRenewals > 0)
+                                    {
+                                        <small class="text-muted">
+                                            @(item.IsOverdue ? "Quá hạn" : $"Đã hết lượt ({usedRenewals}/{Model.MaxRenewals})")
+                                        </small>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal xác nhận gia hạn sách -->
+<div class="modal fade" id="renewItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/Loan/RenewItem">
+                <input type="hidden" name="loanId" value="@Model.LoanId" />
+                <input type="hidden" name="loanItemId" id="renewItemId" />
+                <div class="modal-header">
+                    <h5 class="modal-title">Xác nhận gia hạn sách</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="renewBookInfo" class="fw-semibold mb-2"></p>
+                    <div class="small text-muted mb-3">
+                        <div>Lượt gia hạn: <strong id="renewCountInfo" class="text-dark"></strong></div>
+                        <div>Hạn trả hiện tại: <strong id="renewOldDue" class="text-dark"></strong> → Hạn trả mới: <strong id="renewNewDue" class="text-primary"></strong></div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label">Ghi chú gia hạn (tùy chọn)</label>
+                        <input type="text" name="reason" class="form-control" placeholder="Ví dụ: Độc giả đề nghị gia hạn thêm..." />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Xác nhận gia hạn</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if (canCancel)
+{
+    <!-- Modal xác nhận hủy phiếu mượn -->
+    <div class="modal fade" id="cancelLoanModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" action="/Loan/Cancel/@Model.LoanId">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Xác nhận hủy phiếu mượn</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Bạn có chắc chắn muốn hủy phiếu mượn <strong>@Model.LoanCode</strong>? Các bản sao sách trong phiếu sẽ được trả về trạng thái <strong>Sẵn sàng</strong>.</p>
+                        <div class="mb-0">
+                            <label class="form-label">Lý do hủy (tùy chọn)</label>
+                            <input type="text" name="cancelNotes" class="form-control" placeholder="Ví dụ: Lập nhầm độc giả..." />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-danger">Xác nhận hủy</button>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ qua</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<script>
+    const renewModal = document.getElementById('renewItemModal');
+    if (renewModal) {
+        renewModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById('renewItemId').value = btn.getAttribute('data-item-id');
+            document.getElementById('renewBookInfo').textContent =
+                btn.getAttribute('data-barcode') + ' — ' + btn.getAttribute('data-title');
+            document.getElementById('renewOldDue').textContent = btn.getAttribute('data-old-due');
+            document.getElementById('renewNewDue').textContent = btn.getAttribute('data-new-due');
+            const nextNo = parseInt(btn.getAttribute('data-used'), 10) + 1;
+            const maxNo = btn.getAttribute('data-max');
+            document.getElementById('renewCountInfo').textContent = `Lần ${nextNo} / ${maxNo}`;
+        });
+    }
+</script>
